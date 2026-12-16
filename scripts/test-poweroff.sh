@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boot the ISO, wait for the "mehmet#" prompt, type "poweroff" on the
+# Boot the ISO, wait for the shell prompt, type "poweroff" on the
 # serial console, and check that the virtual machine really switches
 # itself off (QEMU exits on its own instead of being killed).
 set -u
@@ -16,9 +16,9 @@ qemu=$!
 exec 3> "$fifo"                      # keep the serial input open
 
 # Characters sent before /init opens the serial port are lost, so wait
-# for the prompt instead of guessing a delay.
+# for the line printed just before the prompt instead of guessing a delay.
 for _ in $(seq 1 60); do
-    grep -q 'mehmet# ' "$log" && break
+    grep -q 'for commands' "$log" && break
     sleep 0.5
 done
 printf 'poweroff\n' >&3

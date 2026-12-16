@@ -96,8 +96,11 @@ kernel-config: $(KSRC)/Makefile
 $(KOUT)/.config:
 	$(MAKE) kernel-config
 
+# KBUILD_BUILD_USER/HOST end up in /proc/version: "built by mehmet@mehmet-linux"
+KBUILD_ID := KBUILD_BUILD_USER=mehmet KBUILD_BUILD_HOST=mehmet-linux
+
 kernel: $(KOUT)/.config
-	$(MAKE) -C $(KOUT) -j$(JOBS) bzImage
+	$(MAKE) -C $(KOUT) -j$(JOBS) $(KBUILD_ID) bzImage
 	@echo "OK: kernel built -> $(BZIMAGE)"
 
 $(BUILD)/gen_init_cpio: | $(BUILD) $(KSRC)/Makefile
@@ -109,7 +112,7 @@ $(INIT): applications/init/init.c | $(BUILD)
 $(HELLO): applications/hello/hello.c | $(BUILD)
 	gcc -static -O2 -Wall -o $@ $<
 
-$(INITRD): rootfs/initramfs.list $(INIT) $(HELLO) $(BUILD)/gen_init_cpio
+$(INITRD): rootfs/initramfs.list rootfs/etc/os-release rootfs/etc/hostname $(INIT) $(HELLO) $(BUILD)/gen_init_cpio
 	$(BUILD)/gen_init_cpio rootfs/initramfs.list | gzip -9 > $@
 	@echo "OK: initramfs -> $@"
 

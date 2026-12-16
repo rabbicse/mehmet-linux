@@ -1,0 +1,7 @@
+NAME="Mehmet Linux"
+VERSION="0.1 (Learning Edition)"
+ID=mehmet
+VERSION_ID=0.1
+VERSION_CODENAME=learning
+PRETTY_NAME="Mehmet Linux 0.1 (Learning Edition)"
+HOME_URL="https://github.com/rabbicse/mehmet-linux"
