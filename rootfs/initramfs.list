@@ -11,3 +11,4 @@ file    /bin/hello       build/hello 0755 0 0
 # identity: the standard file every Linux distribution ships
 file    /etc/os-release  rootfs/etc/os-release 0644 0 0
 file    /etc/hostname    rootfs/etc/hostname   0644 0 0
+file    /bin/install     build/install 0755 0 0

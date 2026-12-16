@@ -5,7 +5,7 @@
 1. **Learn by building.** Every layer is either written by us or configured from a minimal starting point, so nothing happens without an explanation.
 2. **One command per step.** Every step is a `make` target with a clear success message, so nobody has to type long commands.
 3. **Always verifiable.** `make test` boots each lesson headless and checks the serial output. A lesson is "done" only when its test passes.
-4. **Safe for the host.** Everything runs in QEMU. The host's bootloader, disks and kernel are never touched, and no step needs root except installing packages (even installing GRUB on a disk image is done without root, see lesson 4).
+4. **Safe for the host.** Everything runs in QEMU. The host's bootloader, disks and kernel are never touched, and no step needs root except installing packages (the installed system's filesystem image is built with `mke2fs -d`, without root; the disk itself is written by our installer inside the VM).
 5. **Reproducible.** Pinned kernel version, checksum-verified download, sources separate from generated files.
 
 ## Repository layout
@@ -28,23 +28,26 @@ mehmet-linux/
 │
 ├── applications/
 │   ├── init/init.c          PID 1: the first userspace program + mini shell
-│   └── hello/hello.c        a second program, started with fork + execve
+│   ├── hello/hello.c        a second program, started with fork + execve
+│   └── installer/install.c  /bin/install: live ISO -> hard disk (lesson 4)
 │
 ├── rootfs/
 │   ├── initramfs.list       what goes inside the initramfs archive
 │   └── etc/                 os-release, hostname
 │
 ├── iso/
-│   ├── grub.cfg             GRUB boot menu (ISO and installed disk)
-│   └── theme/               splash.png + theme.txt: graphical menu
+│   ├── grub.cfg             GRUB menu of the live ISO
+│   ├── grub-installed.cfg   GRUB menu of the installed system
+│   └── theme/               splash.png, theme.txt, splash.cfg: graphical menu
 │
 ├── scripts/
 │   ├── get-kernel.sh        download + verify + unpack Linux
-│   ├── make-disk.sh         "installer": partition, ext4, GRUB, no root
+│   ├── make-install-files.sh  rootfs.img + GRUB stages the installer copies
 │   ├── make-splash.py       draws iso/theme/splash.png
 │   ├── vm.sh                virt-manager VMs (live image / installed disk)
 │   ├── test-boot.sh         headless QEMU boot test
-│   └── test-poweroff.sh     checks that `poweroff` really switches off
+│   ├── test-poweroff.sh     checks that `poweroff` really switches off
+│   └── test-install.sh      install from the ISO, reboot, check persistence
 │
 ├── sources/   (git-ignored) downloaded upstream code (Linux)
 └── build/     (git-ignored) everything generated; safe to delete
@@ -86,14 +89,15 @@ flowchart LR
     end
     subgraph L4["Lesson 4"]
         K4 --> D1
-        I3 --> D1
-        G --> D1["make-disk.sh: sfdisk → mke2fs -d →<br/>grub-mkimage → dd boot.img + core.img"]
-        D1 --> HDD[mehmet-disk.img]
+        I2 --> D1
+        GI[grub-installed.cfg] --> D1["make-install-files.sh:<br/>mke2fs -d → rootfs.img,<br/>grub-mkimage → core.img"]
+        D1 -->|"/mehmet/ in the ISO"| ISO
+        IN[install.c] -->|gcc -static| I3
     end
     A2 --> Q(["QEMU / make test"])
     B3 --> Q
     ISO --> Q
-    HDD --> Q
+    Q -->|"install vda"| HDD[("hard disk")]
 ```
 
 ## Runtime: boot sequence of lesson 3

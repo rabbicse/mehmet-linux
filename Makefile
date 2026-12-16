@@ -17,10 +17,12 @@ L1      := $(BUILD)/lesson1.img
 L2      := $(BUILD)/lesson2.img
 INIT    := $(BUILD)/init
 HELLO   := $(BUILD)/hello
+INSTALLER := $(BUILD)/install
 INITRD  := $(BUILD)/initramfs.cpio.gz
 ISO     := $(BUILD)/mehmet-linux.iso
-HDD     := $(BUILD)/mehmet-disk.img
-THEME   := iso/theme/theme.txt iso/theme/splash.png
+HDD     := $(BUILD)/hdd.img
+HDD_MB  := 512
+THEME   := iso/theme/theme.txt iso/theme/splash.png iso/theme/splash.cfg
 VMX     := $(BUILD)/vmware/mehmet-linux.vmx
 
 # Use KVM (hardware virtualisation, fast) if possible, else emulate (TCG)
@@ -33,7 +35,8 @@ DISK    = -drive file=$(ISO),format=raw,if=virtio,readonly=on
 .PHONY: help all lesson1 lesson2 lesson2-term \
         kernel-source kernel-config kernel initramfs iso \
         lesson3 lesson3-term lesson3-direct vm vm-open vm-delete vmware \
-        disk disk-run vm-disk splash usb test disasm clean kernel-clean
+        install-run hdd-run hdd-erase vm-install vm-eject splash usb \
+        test disasm clean kernel-clean
 
 help:
 	@echo "Mehmet Linux - make targets"
@@ -52,9 +55,11 @@ help:
 	@echo "           make vm-open          open the VM's screen in virt-manager"
 	@echo "           make vm-delete        delete the VM (keeps the ISO)"
 	@echo "           make vmware           create a VMware VM for the ISO"
-	@echo " Install   make disk             Mehmet Linux installed on a disk partition"
-	@echo "           make disk-run         boot that disk in QEMU (no ISO)"
-	@echo "           make vm-disk          virt-manager VM that boots from that disk"
+	@echo " Lesson 4  make install-run      boot the ISO + an empty disk; type: install vda"
+	@echo "           make hdd-run          boot the installed disk only (no ISO)"
+	@echo "           make hdd-erase        replace the disk with an empty one"
+	@echo "           make vm-install       virt-manager VM: empty disk + ISO"
+	@echo "           make vm-eject         remove the ISO from that VM after installing"
 	@echo "           make usb              how to write the ISO to a live USB stick"
 	@echo "           make splash           redraw the GRUB splash picture (python3-pil)"
 	@echo ""
@@ -127,13 +132,17 @@ $(INIT): applications/init/init.c | $(BUILD)
 $(HELLO): applications/hello/hello.c | $(BUILD)
 	gcc -static -O2 -Wall -o $@ $<
 
-$(INITRD): rootfs/initramfs.list rootfs/etc/os-release rootfs/etc/hostname $(INIT) $(HELLO) $(BUILD)/gen_init_cpio
+$(INSTALLER): applications/installer/install.c | $(BUILD)
+	gcc -static -O2 -Wall -o $@ $<
+
+$(INITRD): rootfs/initramfs.list rootfs/etc/os-release rootfs/etc/hostname $(INIT) $(HELLO) $(INSTALLER) $(BUILD)/gen_init_cpio
 	$(BUILD)/gen_init_cpio rootfs/initramfs.list | gzip -9 > $@
 	@echo "OK: initramfs -> $@"
 
 initramfs: $(INITRD)
 
-$(ISO): $(BZIMAGE) $(INITRD) iso/grub.cfg $(THEME)
+$(ISO): $(BZIMAGE) $(INITRD) iso/grub.cfg iso/grub-installed.cfg $(THEME) scripts/make-install-files.sh
+	./scripts/make-install-files.sh
 	mkdir -p $(BUILD)/isoroot/boot/grub/fonts $(BUILD)/isoroot/boot/grub/themes/mehmet
 	cp $(THEME) $(BUILD)/isoroot/boot/grub/themes/mehmet/
 	cp /usr/share/grub/unicode.pf2 $(BUILD)/isoroot/boot/grub/fonts/
@@ -169,19 +178,34 @@ vm-open:
 vm-delete:
 	./scripts/vm.sh delete
 
-# ---------------------------------------------------- Installed disk
-# A hard disk with an MBR partition table, GRUB in the MBR and an ext4
-# partition holding /boot. Built without root: see scripts/make-disk.sh
-$(HDD): $(BZIMAGE) $(INITRD) iso/grub.cfg $(THEME) scripts/make-disk.sh
-	./scripts/make-disk.sh
+# ---------------------------------------------- Lesson 4: install on a disk
+# An empty virtual hard disk plus the ISO, like a new PC with a USB stick.
+# The ISO boots first (bootindex=1): the live system, where you type
+# `install vda`. The disk is listed first, so Linux names it vda.
+# After installing, the ISO's menu boots the disk by default; hdd-run
+# shows that the disk also boots with no ISO at all.
+$(HDD): | $(BUILD)
+	truncate -s $(HDD_MB)M $@
+	@echo "OK: empty $(HDD_MB) MiB hard disk -> $@"
 
-disk: $(HDD)
+DRIVE_HDD = -drive file=$(HDD),format=raw,if=none,id=hdd -device virtio-blk-pci,drive=hdd,bootindex=2
+DRIVE_ISO = -drive file=$(ISO),format=raw,if=none,id=iso,readonly=on -device virtio-blk-pci,drive=iso,bootindex=1
 
-disk-run: $(HDD)
-	$(QEMU) $(ACCEL) -m 256M -drive file=$(HDD),format=raw,if=virtio -serial stdio
+install-run: $(ISO) $(HDD)
+	$(QEMU) $(ACCEL) -m 256M $(DRIVE_HDD) $(DRIVE_ISO) -serial stdio
 
-vm-disk: $(HDD)
-	./scripts/vm.sh create-disk
+hdd-run: $(HDD)
+	$(QEMU) $(ACCEL) -m 256M $(DRIVE_HDD) -serial stdio
+
+hdd-erase:
+	rm -f $(HDD)
+	$(MAKE) $(HDD)
+
+vm-install: $(ISO)
+	./scripts/vm.sh create-install
+
+vm-eject:
+	./scripts/vm.sh eject
 
 splash:
 	python3 scripts/make-splash.py
@@ -216,15 +240,14 @@ test: all
 	  ./scripts/test-boot.sh "-m 256M -device qemu-xhci -drive id=u,file=$(ISO),format=raw,if=none,readonly=on -device usb-storage,drive=u" "Welcome to Mehmet's World!" 15 && \
 	  ./scripts/test-poweroff.sh $(ISO); \
 	else echo "SKIP: lesson 3 (run 'make iso' first)"; fi
-	@if [ -f $(HDD) ]; then \
-	  ./scripts/test-boot.sh "-m 256M -drive file=$(HDD),format=raw,if=virtio,snapshot=on,file.locking=off" "Welcome to Mehmet's World!" 20; \
-	else echo "SKIP: installed disk (run 'make disk' first)"; fi
+	@if [ -f $(ISO) ]; then ./scripts/test-install.sh $(ISO); \
+	else echo "SKIP: lesson 4 install (run 'make iso' first)"; fi
 
 disasm: all
 	ndisasm -b 16 -o 0x7C00 $(BUILD)/stage1.bin | head -40
 
 clean:
-	rm -rf $(BUILD)/diskroot; rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(HELLO) $(INITRD) $(ISO) $(HDD) $(BUILD)/core.img $(BUILD)/grub-early.cfg $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
+	rm -rf $(BUILD)/rootfs-disk $(BUILD)/isoroot/mehmet; rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(HELLO) $(INITRD) $(ISO) $(INSTALLER) $(BUILD)/grub-early.cfg $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
 
 kernel-clean:
 	$(MAKE) -C $(KOUT) clean

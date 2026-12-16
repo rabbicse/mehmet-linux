@@ -149,7 +149,7 @@ OK: kernel built -> .../build/kernel/arch/x86/boot/bzImage
 ls -lh build/kernel/arch/x86/boot/bzImage
 ```
 
-About 1.4 MB. Ubuntu's kernel is around 15 MB, plus hundreds of MB of modules.
+About 1.4 MB (1.8 MB after lesson 4 adds disk drivers). Ubuntu's kernel is around 15 MB, plus hundreds of MB of modules.
 
 **If it goes wrong:** a missing tool (`bison`, `flex`, `bc`, `libelf`) → install the packages from [lesson 0](00-setup.md).
 
@@ -266,7 +266,7 @@ make lesson3
 
 **You should see:**
 
-1. For 5 seconds, the graphical GRUB menu with the Mehmet Linux splash screen (explained in [lesson 4](04-install-disk.md)).
+1. For 5 seconds, the graphical GRUB menu with the Mehmet Linux splash screen (explained in [lesson 4](04-install-disk.md)). The first entry is *Mehmet Linux 0.1 (live, runs from RAM)*.
 2. Then the kernel starts. Because of `quiet` it prints almost nothing, and `/init` draws:
 
 ```
@@ -284,6 +284,7 @@ Init      /init, PID 1 (our C program)  Shell     mehmet# (built into /init)
 Uptime    0 min 1 s                     Memory    4 MiB used / 246 MiB
 CPU       QEMU Virtual CPU version 2.5+ (x1)
 Processes 21                            Mounts    / /proc /sys /dev
+Root      RAM (live system, nothing is saved). Type: install
 Boot args BOOT_IMAGE=/boot/vmlinuz console=tty0 console=ttyS0,115200 quiet
 
 Welcome to Mehmet's World!
@@ -328,6 +329,7 @@ Every value on the info screen comes from the kernel:
 | Uptime, Memory, Processes | `sysinfo()` system call |
 | CPU | `/proc/cpuinfo` |
 | Mounts, Boot args | `/proc/mounts`, `/proc/cmdline` (what GRUB passed) |
+| Root | `statfs("/")`: a RAM filesystem now; ext4 on a disk after [lesson 4](04-install-disk.md) |
 
 Colours and clearing the screen are **ANSI escape codes**: byte sequences such as `ESC [ 2 J` that the console driver treats as commands instead of text.
 

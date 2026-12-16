@@ -164,7 +164,7 @@ OK: build/lesson2.img built
 PASS: "Hello from Mehmet Linux!"
 PASS: "CPU is now in 64-bit long mode"
 SKIP: lesson 3 (run 'make iso' first)
-SKIP: installed disk (run 'make disk' first)
+SKIP: lesson 4 install (run 'make iso' first)
 ```
 
 **What happened:** `make test` built lessons 1 and 2, booted each one in QEMU *without a window*, captured the serial output into `build/test-serial.log` and searched it for the expected text ([`scripts/test-boot.sh`](../scripts/test-boot.sh)). Lessons 3 and 4 are skipped because you haven't built them yet. Each later lesson adds its own `PASS` line.

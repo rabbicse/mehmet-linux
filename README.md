@@ -2,7 +2,7 @@
 
 **Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
 
-Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`), package everything into a bootable ISO, and install it on a disk partition with a graphical boot splash. Later stages cover BusyBox, device drivers, ARM64 and running on real hardware.
+Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`), package everything into a bootable ISO, and boot it live from RAM, and install it from there onto a hard disk, like Ubuntu. Later stages cover BusyBox, device drivers, ARM64 and running on real hardware.
 
 **Who it is for:** students (for example, final-year or graduate computer-science students) who know basic C and the Linux terminal, but no OS internals. Every step says what to type, what you should see, and what just happened inside the computer.
 
@@ -87,7 +87,7 @@ Do them **in order**: each lesson uses what the previous one taught. Start with 
 | 1 | [Boot sector](docs/01-boot-sector.md) | 512-byte program | BIOS, real mode, I/O ports | `make lesson1` | 45 min | ✅ |
 | 2 | [Own bootloader → 64-bit](docs/02-bootloader-64bit.md) | Two-stage loader | Disk reads, GDT, paging, long mode | `make lesson2` | 1.5 h | ✅ |
 | 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init` shell, Hello World, ISO | Kconfig, initramfs, PID 1, fork/exec, reboot/ACPI, GRUB | `make lesson3` | 2 h | ✅ |
-| 4 | [Install on a disk + splash + live USB](docs/04-install-disk.md) | Partitioned disk, graphical GRUB menu, USB stick | MBR, partitions, ext4, GRUB stages, themes | `make disk-run` | 1.5 h | ✅ |
+| 4 | [Install from the live ISO onto a hard disk](docs/04-install-disk.md) | `install` command, installed system, splash, live USB | MBR, partitions, ext4, GRUB stages, root on disk, persistence | `make install-run` | 2 h | ✅ |
 | 5 | BusyBox userspace | Shell + tools | Root filesystem, `/etc`, mounts | — | | next |
 | 6 | Kernel driver | Character device | Modules, `/dev`, ioctl | — | | planned |
 | 7 | ARM64 | Cross-compiled system | Toolchains, other CPUs | — | | planned |
@@ -115,7 +115,7 @@ Expected:
 PASS: "Hello from Mehmet Linux!"
 PASS: "CPU is now in 64-bit long mode"
 SKIP: lesson 3 (run 'make iso' first)
-SKIP: installed disk (run 'make disk' first)
+SKIP: lesson 4 install (run 'make iso' first)
 ```
 
 Then build Linux. This downloads ~150 MB once and compiles for a few minutes:
@@ -128,10 +128,16 @@ make iso
 make lesson3
 ```
 
-Install it on a virtual disk and boot from that disk:
+Install it: boot the ISO together with an empty disk, then type `install vda` in Mehmet Linux:
 
 ```
-make disk-run
+make install-run
+```
+
+Then boot the installed disk alone, with no ISO:
+
+```
+make hdd-run
 ```
 
 ## 6. Project design
@@ -156,7 +162,7 @@ flowchart TB
         INIT["init"]
         RD["initramfs.cpio.gz"]
         ISO["mehmet-linux.iso<br/>(live CD / USB)"]
-        HDD["mehmet-disk.img<br/>(installed disk)"]
+        RI["isoroot/mehmet/rootfs.img<br/>(system to install)"]
     end
     BL -- nasm --> IMG
     LS -- "make tinyconfig" --> BZ
@@ -167,12 +173,12 @@ flowchart TB
     BZ --> ISO
     RD --> ISO
     GC -- grub-mkrescue --> ISO
-    BZ --> HDD
-    RD --> HDD
-    GC -- "make-disk.sh<br/>sfdisk · mke2fs · grub-mkimage · dd" --> HDD
+    BZ --> RI
+    INIT --> RI
+    RI -- "inside" --> ISO
     IMG --> Q(["QEMU / virt-manager"])
     ISO --> Q
-    HDD --> Q
+    Q -- "install vda" --> HDD[("hard disk: MBR + GRUB<br/>+ ext4 = installed system")]
 ```
 
 ## License
