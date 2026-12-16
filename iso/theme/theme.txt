@@ -1,0 +1,43 @@
+# Mehmet Linux GRUB theme: the graphical boot menu (splash screen).
+# GRUB draws splash.png as the background, then the boxes below on top.
+# Positions are % of the screen; the picture is 1024x768.
+# Font: unicode.pf2 ("Unifont Regular 16"), loaded in grub.cfg.
+
+desktop-image: "splash.png"
+title-text: ""
+terminal-font: "Unifont Regular 16"
+
++ boot_menu {
+    left = 20%
+    top = 34%
+    width = 60%
+    height = 30%
+    item_font = "Unifont Regular 16"
+    item_color = "#b0c4d8"
+    selected_item_color = "#00c8e6"
+    item_height = 28
+    item_padding = 8
+    item_spacing = 6
+}
+
++ label {
+    left = 0
+    top = 70%
+    width = 100%
+    align = "center"
+    font = "Unifont Regular 16"
+    color = "#8090a0"
+    text = "Use the arrow keys to choose, Enter to boot, 'e' to edit"
+}
+
+# "Booting in 3s": GRUB fills %d with the seconds left
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 75%
+    width = 100%
+    align = "center"
+    font = "Unifont Regular 16"
+    color = "#fac828"
+    text = "Booting in %d seconds"
+}

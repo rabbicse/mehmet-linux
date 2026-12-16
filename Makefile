@@ -19,6 +19,8 @@ INIT    := $(BUILD)/init
 HELLO   := $(BUILD)/hello
 INITRD  := $(BUILD)/initramfs.cpio.gz
 ISO     := $(BUILD)/mehmet-linux.iso
+HDD     := $(BUILD)/mehmet-disk.img
+THEME   := iso/theme/theme.txt iso/theme/splash.png
 VMX     := $(BUILD)/vmware/mehmet-linux.vmx
 
 # Use KVM (hardware virtualisation, fast) if possible, else emulate (TCG)
@@ -30,7 +32,8 @@ DISK    = -drive file=$(ISO),format=raw,if=virtio,readonly=on
 
 .PHONY: help all lesson1 lesson2 lesson2-term \
         kernel-source kernel-config kernel initramfs iso \
-        lesson3 lesson3-term lesson3-direct vm vm-open vm-delete vmware test disasm clean kernel-clean
+        lesson3 lesson3-term lesson3-direct vm vm-open vm-delete vmware \
+        disk disk-run vm-disk splash usb test disasm clean kernel-clean
 
 help:
 	@echo "Mehmet Linux - make targets"
@@ -49,6 +52,11 @@ help:
 	@echo "           make vm-open          open the VM's screen in virt-manager"
 	@echo "           make vm-delete        delete the VM (keeps the ISO)"
 	@echo "           make vmware           create a VMware VM for the ISO"
+	@echo " Install   make disk             Mehmet Linux installed on a disk partition"
+	@echo "           make disk-run         boot that disk in QEMU (no ISO)"
+	@echo "           make vm-disk          virt-manager VM that boots from that disk"
+	@echo "           make usb              how to write the ISO to a live USB stick"
+	@echo "           make splash           redraw the GRUB splash picture (python3-pil)"
 	@echo ""
 	@echo " Checks    make test             boot every lesson headless, PASS/FAIL"
 	@echo "           make disasm           machine code of the boot sector"
@@ -125,8 +133,10 @@ $(INITRD): rootfs/initramfs.list rootfs/etc/os-release rootfs/etc/hostname $(INI
 
 initramfs: $(INITRD)
 
-$(ISO): $(BZIMAGE) $(INITRD) iso/grub.cfg
-	mkdir -p $(BUILD)/isoroot/boot/grub
+$(ISO): $(BZIMAGE) $(INITRD) iso/grub.cfg $(THEME)
+	mkdir -p $(BUILD)/isoroot/boot/grub/fonts $(BUILD)/isoroot/boot/grub/themes/mehmet
+	cp $(THEME) $(BUILD)/isoroot/boot/grub/themes/mehmet/
+	cp /usr/share/grub/unicode.pf2 $(BUILD)/isoroot/boot/grub/fonts/
 	cp $(BZIMAGE) $(BUILD)/isoroot/boot/vmlinuz
 	cp $(INITRD) $(BUILD)/isoroot/boot/initramfs.cpio.gz
 	cp iso/grub.cfg $(BUILD)/isoroot/boot/grub/grub.cfg
@@ -159,6 +169,33 @@ vm-open:
 vm-delete:
 	./scripts/vm.sh delete
 
+# ---------------------------------------------------- Installed disk
+# A hard disk with an MBR partition table, GRUB in the MBR and an ext4
+# partition holding /boot. Built without root: see scripts/make-disk.sh
+$(HDD): $(BZIMAGE) $(INITRD) iso/grub.cfg $(THEME) scripts/make-disk.sh
+	./scripts/make-disk.sh
+
+disk: $(HDD)
+
+disk-run: $(HDD)
+	$(QEMU) $(ACCEL) -m 256M -drive file=$(HDD),format=raw,if=virtio -serial stdio
+
+vm-disk: $(HDD)
+	./scripts/vm.sh create-disk
+
+splash:
+	python3 scripts/make-splash.py
+
+# The ISO is a hybrid image: written raw to a USB stick it boots as a
+# live USB. This only prints the steps; it never writes to a device.
+usb: $(ISO)
+	@echo "Live USB: write $(CURDIR)/$(ISO) to a USB stick."
+	@echo " Mouse:    GNOME Disks -> select the USB stick -> menu (...) ->"
+	@echo "           Restore Disk Image -> choose the ISO -> Start Restoring"
+	@echo " Terminal: lsblk   (find the stick, e.g. /dev/sdb - NOT your main disk!)"
+	@echo "           sudo dd if=$(ISO) of=/dev/sdX bs=4M status=progress conv=fsync"
+	@echo " Then boot the PC from USB in Legacy/CSM (BIOS) mode."
+
 # VMware VM: BIOS firmware (our ISO has no UEFI loader), CD = our ISO,
 # serial port -> build/vmware/serial.log. Open the .vmx file in VMware.
 $(VMX): $(ISO)
@@ -179,12 +216,15 @@ test: all
 	  ./scripts/test-boot.sh "-m 256M -device qemu-xhci -drive id=u,file=$(ISO),format=raw,if=none,readonly=on -device usb-storage,drive=u" "Welcome to Mehmet's World!" 15 && \
 	  ./scripts/test-poweroff.sh $(ISO); \
 	else echo "SKIP: lesson 3 (run 'make iso' first)"; fi
+	@if [ -f $(HDD) ]; then \
+	  ./scripts/test-boot.sh "-m 256M -drive file=$(HDD),format=raw,if=virtio,snapshot=on,file.locking=off" "Welcome to Mehmet's World!" 20; \
+	else echo "SKIP: installed disk (run 'make disk' first)"; fi
 
 disasm: all
 	ndisasm -b 16 -o 0x7C00 $(BUILD)/stage1.bin | head -40
 
 clean:
-	rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(HELLO) $(INITRD) $(ISO) $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
+	rm -rf $(BUILD)/diskroot; rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(HELLO) $(INITRD) $(ISO) $(HDD) $(BUILD)/core.img $(BUILD)/grub-early.cfg $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
 
 kernel-clean:
 	$(MAKE) -C $(KOUT) clean
