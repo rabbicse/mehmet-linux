@@ -175,8 +175,8 @@ test: all
 	./scripts/test-boot.sh "-drive format=raw,file=$(L1)" "Hello from Mehmet Linux!"
 	./scripts/test-boot.sh "-drive format=raw,file=$(L2)" "CPU is now in 64-bit long mode"
 	@if [ -f $(ISO) ]; then \
-	  ./scripts/test-boot.sh "-m 256M $(DISK)" "Hello, World!" 15 && \
-	  ./scripts/test-boot.sh "-m 256M -device qemu-xhci -drive id=u,file=$(ISO),format=raw,if=none,readonly=on -device usb-storage,drive=u" "Hello, World!" 15 && \
+	  ./scripts/test-boot.sh "-m 256M $(DISK)" "Welcome to Mehmet's World!" 15 && \
+	  ./scripts/test-boot.sh "-m 256M -device qemu-xhci -drive id=u,file=$(ISO),format=raw,if=none,readonly=on -device usb-storage,drive=u" "Welcome to Mehmet's World!" 15 && \
 	  ./scripts/test-poweroff.sh $(ISO); \
 	else echo "SKIP: lesson 3 (run 'make iso' first)"; fi
 

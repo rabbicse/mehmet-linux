@@ -206,7 +206,7 @@ sequenceDiagram
     I->>K: fork()  (copy myself)
     K-->>H: new process, PID 20, still running init's code
     H->>K: execve("/bin/hello")  (replace my code with hello)
-    H->>K: write("Hello, World!")  → into the pipe
+    H->>K: write("Welcome to Mehmet's World!")  → into the pipe
     I->>I: read pipe, copy text to screen + serial
     H->>K: exit(0)
     I->>K: waitpid()  → "exited with status 0"
