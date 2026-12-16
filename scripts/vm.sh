@@ -7,8 +7,9 @@
 #
 # Why not the virt-manager "New VM" wizard? The wizard treats the ISO as an
 # *installer* and removes it from the VM after the first boot, expecting the
-# OS to be on a hard disk by then. Mehmet Linux runs from the CD every
-# time, so we create the VM in "import" mode: the CD is a permanent drive.
+# OS to be on a hard disk by then. Mehmet Linux runs from the image every
+# time, so we create the VM in "import" mode with the image as a permanent,
+# read-only virtio DISK. Our ISO is a hybrid image, so no CD drive needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,13 +36,13 @@ create)
         --name "$NAME" \
         --memory 256 --vcpus 1 \
         --osinfo generic \
-        --disk "path=$ISO,device=cdrom,readonly=on" \
-        --boot cdrom \
+        --disk "path=$ISO,device=disk,bus=virtio,format=raw,readonly=on" \
+        --boot hd \
         --import \
         --network none \
         --graphics spice \
         --noautoconsole
-    echo "OK: VM '$NAME' created and started. The ISO stays attached."
+    echo "OK: VM '$NAME' created and started. The image is attached as a disk."
     ;;
 open)
     virt-manager --connect "$CONN" --show-domain-console "$NAME"

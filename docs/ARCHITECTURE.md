@@ -90,8 +90,8 @@ sequenceDiagram
     participant G as GRUB
     participant K as Linux kernel
     participant I as /init (PID 1)
-    FW->>FW: POST, find bootable CD
-    FW->>G: load El Torito boot image, jump (16-bit)
+    FW->>FW: POST, find bootable disk (our hybrid image)
+    FW->>G: load GRUB from sector 0 (MBR), jump (16-bit)
     G->>G: read grub.cfg, show menu
     G->>K: load bzImage + initramfs into RAM,<br/>pass command line, switch CPU mode
     K->>K: decompress itself, set up paging,<br/>start CPU, memory, drivers
