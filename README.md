@@ -2,7 +2,9 @@
 
 **Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
 
-Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`) and package everything into a bootable ISO. Later stages cover device drivers, ARM64 and running on real hardware.
+Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`), package everything into a bootable ISO, and install it on a disk partition with a graphical boot splash. Later stages cover BusyBox, device drivers, ARM64 and running on real hardware.
+
+**Who it is for:** students (for example, final-year or graduate computer-science students) who know basic C and the Linux terminal, but no OS internals. Every step says what to type, what you should see, and what just happened inside the computer.
 
 Everything runs in the **QEMU** emulator, so your computer's own bootloader is never touched.
 
@@ -77,25 +79,30 @@ Lesson 2 performs exactly these steps. GRUB and Linux do the same.
 
 ## 4. Lessons
 
-| # | Lesson | You build | You learn | Run it | Status |
-|---|--------|-----------|-----------|--------|--------|
-| 0 | [Setup](docs/00-setup.md) | Tools installed | Host vs. emulator | `make help` | ✅ |
-| 1 | [Boot sector](docs/01-boot-sector.md) | 512-byte program | BIOS, real mode, I/O ports | `make lesson1` | ✅ |
-| 2 | [Own bootloader → 64-bit](docs/02-bootloader-64bit.md) | Two-stage loader | Disk reads, GDT, paging, long mode | `make lesson2` | ✅ |
-| 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init` shell, Hello World, ISO | Kconfig, initramfs, PID 1, fork/exec, reboot/ACPI, GRUB | `make lesson3` | ✅ |
-| 4 | BusyBox userspace | Shell + tools | Root filesystem, `/etc`, mounts | — | next |
-| 5 | Kernel driver | Character device | Modules, `/dev`, ioctl | — | planned |
-| 6 | ARM64 | Cross-compiled system | Toolchains, other CPUs | — | planned |
-| 7 | Device Tree | `.dts` for a board | Describing hardware | — | planned |
-| 8 | Board bring-up | Boot on real hardware | Firmware, memory maps, UART | — | planned |
-| 9 | Mehmet Linux 1.0 | A distribution | Packaging, init system, updates | — | planned |
+Do them **in order**: each lesson uses what the previous one taught. Start with [Lesson 0](docs/00-setup.md), which also explains how the lessons are organised. Unknown word? See the [glossary](docs/GLOSSARY.md).
+
+| # | Lesson | You build | You learn | Run it | Time | Status |
+|---|--------|-----------|-----------|--------|------|--------|
+| 0 | [Setup](docs/00-setup.md) | Tools installed | Host vs. emulator, serial console | `make help` | 15 min | ✅ |
+| 1 | [Boot sector](docs/01-boot-sector.md) | 512-byte program | BIOS, real mode, I/O ports | `make lesson1` | 45 min | ✅ |
+| 2 | [Own bootloader → 64-bit](docs/02-bootloader-64bit.md) | Two-stage loader | Disk reads, GDT, paging, long mode | `make lesson2` | 1.5 h | ✅ |
+| 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init` shell, Hello World, ISO | Kconfig, initramfs, PID 1, fork/exec, reboot/ACPI, GRUB | `make lesson3` | 2 h | ✅ |
+| 4 | [Install on a disk + splash + live USB](docs/04-install-disk.md) | Partitioned disk, graphical GRUB menu, USB stick | MBR, partitions, ext4, GRUB stages, themes | `make disk-run` | 1.5 h | ✅ |
+| 5 | BusyBox userspace | Shell + tools | Root filesystem, `/etc`, mounts | — | | next |
+| 6 | Kernel driver | Character device | Modules, `/dev`, ioctl | — | | planned |
+| 7 | ARM64 | Cross-compiled system | Toolchains, other CPUs | — | | planned |
+| 8 | Device Tree | `.dts` for a board | Describing hardware | — | | planned |
+| 9 | Board bring-up | Boot on real hardware | Firmware, memory maps, UART | — | | planned |
+| 10 | Mehmet Linux 1.0 | A distribution | Packaging, init system, updates | — | | planned |
+
+Every lesson has the same shape: **Goal → Concepts → numbered Steps** (each with *Do / You should see / What happened / If it goes wrong*) **→ Checkpoint questions** (answers hidden) **→ Exercises**.
 
 ## 5. Quick start
 
 On Ubuntu 26.04, from this folder:
 
 ```
-sudo apt install -y build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev curl
+sudo apt install -y build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev dwarves cpio curl python3-pil
 ```
 
 ```
@@ -108,6 +115,7 @@ Expected:
 PASS: "Hello from Mehmet Linux!"
 PASS: "CPU is now in 64-bit long mode"
 SKIP: lesson 3 (run 'make iso' first)
+SKIP: installed disk (run 'make disk' first)
 ```
 
 Then build Linux. This downloads ~150 MB once and compiles for a few minutes:
@@ -118,6 +126,12 @@ make iso
 
 ```
 make lesson3
+```
+
+Install it on a virtual disk and boot from that disk:
+
+```
+make disk-run
 ```
 
 ## 6. Project design
@@ -131,7 +145,7 @@ flowchart TB
         KC["kernel/mehmet.config<br/>our kernel options"]
         APP["applications/init/<br/>C program"]
         RL["rootfs/initramfs.list<br/>file list"]
-        GC["iso/grub.cfg<br/>boot menu"]
+        GC["iso/grub.cfg + iso/theme/<br/>boot menu + splash"]
     end
     subgraph EXT["Downloaded (not in git)"]
         LS["sources/linux-7.3.9"]
@@ -141,7 +155,8 @@ flowchart TB
         BZ["kernel/…/bzImage"]
         INIT["init"]
         RD["initramfs.cpio.gz"]
-        ISO["mehmet-linux.iso"]
+        ISO["mehmet-linux.iso<br/>(live CD / USB)"]
+        HDD["mehmet-disk.img<br/>(installed disk)"]
     end
     BL -- nasm --> IMG
     LS -- "make tinyconfig" --> BZ
@@ -152,8 +167,12 @@ flowchart TB
     BZ --> ISO
     RD --> ISO
     GC -- grub-mkrescue --> ISO
-    IMG --> Q(["QEMU"])
+    BZ --> HDD
+    RD --> HDD
+    GC -- "make-disk.sh<br/>sfdisk · mke2fs · grub-mkimage · dd" --> HDD
+    IMG --> Q(["QEMU / virt-manager"])
     ISO --> Q
+    HDD --> Q
 ```
 
 ## License
