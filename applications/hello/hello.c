@@ -11,8 +11,8 @@
 
 int main(void)
 {
-    printf("Hello, World!\n");
-    printf("  I am /bin/hello, process ID %d.\n", getpid());
-    printf("  My parent is process %d (that is /init).\n", getppid());
+    printf("Welcome to Mehmet's World!\n");
+    printf("I am Mehmet\n");    printf("Process ID %d.\n", getpid());
+    printf("Process %d => that is /init.\n", getppid());
     return 0;   /* exit status 0 = success, reported back to /init */
 }
