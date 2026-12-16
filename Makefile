@@ -16,6 +16,7 @@ BZIMAGE := $(KOUT)/arch/x86/boot/bzImage
 L1      := $(BUILD)/lesson1.img
 L2      := $(BUILD)/lesson2.img
 INIT    := $(BUILD)/init
+HELLO   := $(BUILD)/hello
 INITRD  := $(BUILD)/initramfs.cpio.gz
 ISO     := $(BUILD)/mehmet-linux.iso
 VMX     := $(BUILD)/vmware/mehmet-linux.vmx
@@ -105,7 +106,10 @@ $(BUILD)/gen_init_cpio: | $(BUILD) $(KSRC)/Makefile
 $(INIT): applications/init/init.c | $(BUILD)
 	gcc -static -O2 -Wall -o $@ $<
 
-$(INITRD): rootfs/initramfs.list $(INIT) $(BUILD)/gen_init_cpio
+$(HELLO): applications/hello/hello.c | $(BUILD)
+	gcc -static -O2 -Wall -o $@ $<
+
+$(INITRD): rootfs/initramfs.list $(INIT) $(HELLO) $(BUILD)/gen_init_cpio
 	$(BUILD)/gen_init_cpio rootfs/initramfs.list | gzip -9 > $@
 	@echo "OK: initramfs -> $@"
 
@@ -151,14 +155,15 @@ test: all
 	./scripts/test-boot.sh "-drive format=raw,file=$(L1)" "Hello from Mehmet Linux!"
 	./scripts/test-boot.sh "-drive format=raw,file=$(L2)" "CPU is now in 64-bit long mode"
 	@if [ -f $(ISO) ]; then \
-	  ./scripts/test-boot.sh "-m 256M -cdrom $(ISO)" "Welcome to Mehmet Linux!" 15; \
+	  ./scripts/test-boot.sh "-m 256M -cdrom $(ISO)" "Hello, World!" 15 && \
+	  ./scripts/test-poweroff.sh $(ISO); \
 	else echo "SKIP: lesson 3 (run 'make iso' first)"; fi
 
 disasm: all
 	ndisasm -b 16 -o 0x7C00 $(BUILD)/stage1.bin | head -40
 
 clean:
-	rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(INITRD) $(ISO) $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
+	rm -f $(L1) $(L2) $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(INIT) $(HELLO) $(INITRD) $(ISO) $(BUILD)/gen_init_cpio $(BUILD)/test-serial.log $(BUILD)/grub-mkrescue.log
 
 kernel-clean:
 	$(MAKE) -C $(KOUT) clean

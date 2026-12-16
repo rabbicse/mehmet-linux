@@ -82,7 +82,7 @@ Lesson 2 performs exactly these steps. GRUB and Linux do the same.
 | 0 | [Setup](docs/00-setup.md) | Tools installed | Host vs. emulator | `make help` | ✅ |
 | 1 | [Boot sector](docs/01-boot-sector.md) | 512-byte program | BIOS, real mode, I/O ports | `make lesson1` | ✅ |
 | 2 | [Own bootloader → 64-bit](docs/02-bootloader-64bit.md) | Two-stage loader | Disk reads, GDT, paging, long mode | `make lesson2` | ✅ |
-| 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init`, ISO | Kconfig, initramfs, PID 1, GRUB | `make lesson3` | ✅ |
+| 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init` shell, Hello World, ISO | Kconfig, initramfs, PID 1, fork/exec, reboot/ACPI, GRUB | `make lesson3` | ✅ |
 | 4 | BusyBox userspace | Shell + tools | Root filesystem, `/etc`, mounts | — | next |
 | 5 | Kernel driver | Character device | Modules, `/dev`, ioctl | — | planned |
 | 6 | ARM64 | Cross-compiled system | Toolchains, other CPUs | — | planned |
