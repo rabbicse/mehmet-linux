@@ -141,6 +141,10 @@ make lesson3-direct
 The ISO file is **`build/mehmet-linux.iso`**. It boots with **BIOS (legacy) firmware only**, not UEFI.
 
 - **QEMU by hand:** `qemu-system-x86_64 -accel kvm -m 256M -cdrom build/mehmet-linux.iso`
+- **virt-manager (GUI, uses KVM):** install once with `sudo apt install -y virt-manager libvirt-daemon-system` and `sudo usermod -aG libvirt $USER`, then log out and back in. Create the VM without the wizard:
+  `virt-install --connect qemu:///system --name mehmet-linux --memory 256 --osinfo generic --cdrom $PWD/build/mehmet-linux.iso --disk none --network none --noautoconsole`
+  virt-install ejects the ISO after the first boot, so re-insert it once to keep it:
+  `virsh -c qemu:///system change-media mehmet-linux hda $PWD/build/mehmet-linux.iso --insert --config`
 - **VMware Workstation / Player:** `make vmware` creates `build/vmware/mehmet-linux.vmx`, a ready VM with BIOS firmware and the ISO inserted, and opens it. Or open that file from VMware's *File → Open*. Boot output also goes to `build/vmware/serial.log`.
 - **VirtualBox / others:** new VM, type *Linux / Other Linux (64-bit)*, 256 MB RAM, no disk, ISO as optical drive, **EFI disabled**.
 
@@ -170,6 +174,10 @@ sequenceDiagram
     I->>K: open("/proc/cpuinfo"), read(), write() to console
     I->>K: pause() forever (PID 1 must never exit)
 ```
+
+## Two consoles, one /dev/console
+
+GRUB passes `console=tty0 console=ttyS0,115200`. The kernel prints its own messages to **every** console listed, but `/dev/console`, the stdout of `/init`, is only the **last** one: the serial port. So `init.c` opens `/dev/tty0` (screen) and `/dev/ttyS0` (serial) itself and writes each message to both. Try swapping the two `console=` options in `iso/grub.cfg` and compare.
 
 ## Exercises
 
