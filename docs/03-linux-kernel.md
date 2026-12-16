@@ -175,6 +175,50 @@ sequenceDiagram
     I->>K: pause() forever (PID 1 must never exit)
 ```
 
+## Hello World: running a second program
+
+`/init` starts [`/bin/hello`](../applications/hello/hello.c) as a **new process**, the same way every shell runs every command:
+
+```mermaid
+sequenceDiagram
+    participant I as /init (PID 1)
+    participant K as Kernel
+    participant H as /bin/hello
+    I->>K: pipe()  (a channel for hello's output)
+    I->>K: fork()  (copy myself)
+    K-->>H: new process, PID 20, still running init's code
+    H->>K: execve("/bin/hello")  (replace my code with hello)
+    H->>K: write("Hello, World!")  → into the pipe
+    I->>I: read pipe, copy text to screen + serial
+    H->>K: exit(0)
+    I->>K: waitpid()  → "exited with status 0"
+```
+
+## The mini shell: reboot and power off
+
+After the hello program, `/init` waits for commands on the screen *and* the serial port:
+
+```
+mehmet# help
+mehmet# hello
+mehmet# info
+mehmet# reboot
+mehmet# poweroff
+```
+
+Linux never switches off on its own. A program must ask the kernel with the **`reboot()` system call**. On Ubuntu, systemd does this; here our `init` does:
+
+| You do | What happens |
+|--------|--------------|
+| type `poweroff` | `init` calls `reboot(RB_POWER_OFF)` → kernel uses **ACPI** to switch the machine off |
+| type `reboot` | `init` calls `reboot(RB_AUTOBOOT)` → machine restarts at the GRUB menu |
+| press **Ctrl+Alt+Del** (virt-manager: *Send Key* menu) | `init` called `reboot(RB_DISABLE_CAD)` at boot, so the kernel sends it `SIGINT` → `init` reboots |
+| click **Shut Down** in virt-manager | the VM's ACPI power button → kernel input device `/dev/input/eventN` → `init` reads `KEY_POWER` → powers off |
+
+Power off needs these extra kernel options (bottom of [`kernel/mehmet.config`](../kernel/mehmet.config)): `PCI`, `ACPI`, `ACPI_BUTTON`, `INPUT_EVDEV`. Without ACPI, `reboot(RB_POWER_OFF)` can only halt the CPU and the window stays open.
+
+`make test` checks this automatically: it types `poweroff` over the serial port and passes only if the virtual machine really switches itself off.
+
 ## Two consoles, one /dev/console
 
 GRUB passes `console=tty0 console=ttyS0,115200`. The kernel prints its own messages to **every** console listed, but `/dev/console`, the stdout of `/init`, is only the **last** one: the serial port. So `init.c` opens `/dev/tty0` (screen) and `/dev/ttyS0` (serial) itself and writes each message to both. Try swapping the two `console=` options in `iso/grub.cfg` and compare.
@@ -182,8 +226,9 @@ GRUB passes `console=tty0 console=ttyS0,115200`. The kernel prints its own messa
 ## Exercises
 
 1. Comment out `CONFIG_SERIAL_8250_CONSOLE=y`, then run `make kernel-config kernel iso lesson3`. What disappears from the terminal?
-2. In `init.c`, let `main()` `return 0` instead of looping. Rebuild with `make iso`. What does the kernel print? (Hint: `Attempted to kill init!`)
+2. In `init.c`, let `main()` `return 0` instead of the shell loop. Rebuild with `make iso`. What does the kernel print? (Hint: `Attempted to kill init!`)
 3. Choose the second GRUB menu entry (verbose). How many more messages appear?
-4. Add a line to `init.c` that prints `/proc/version`.
+4. Add a shell command `version` that prints `/proc/version`.
+5. Remove `CONFIG_ACPI=y` from the config, rebuild, and type `poweroff`. What happens instead?
 
 **Next:** Lesson 4 replaces our single `/init` with BusyBox: a shell and 300 standard Unix commands in one binary.
