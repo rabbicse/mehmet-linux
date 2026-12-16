@@ -178,8 +178,63 @@ static void run_program(const char *path)
 /* ------------------------------------------------------------------ */
 /* System information: everything comes from the kernel                */
 /* ------------------------------------------------------------------ */
-#define INFO_LINES 18
-static char info[INFO_LINES][128];
+/* The big "MEHMET LINUX" banner.
+ *
+ * A tiny pixel font: every letter is 5 rows of text where '#' means
+ * "pixel on". We print each pixel as the block character U+2588 (█).
+ * The kernel turns that UTF-8 character into the matching glyph of the
+ * VGA font (needs CONFIG_CONSOLE_TRANSLATIONS, which we have).
+ * Exercise: add more letters and print your own name. */
+#define FONT_ROWS 5
+static const struct { char ch; const char *row[FONT_ROWS]; } font[] = {
+    { 'M', { "#   #", "## ##", "# # #", "#   #", "#   #" } },
+    { 'E', { "#####", "#    ", "#### ", "#    ", "#####" } },
+    { 'H', { "#   #", "#   #", "#####", "#   #", "#   #" } },
+    { 'T', { "#####", "  #  ", "  #  ", "  #  ", "  #  " } },
+    { 'L', { "#    ", "#    ", "#    ", "#    ", "#####" } },
+    { 'I', { "###",   " # ",   " # ",   " # ",   "###"   } },
+    { 'N', { "#   #", "##  #", "# # #", "#  ##", "#   #" } },
+    { 'U', { "#   #", "#   #", "#   #", "#   #", " ### " } },
+    { 'X', { "#   #", " # # ", "  #  ", " # # ", "#   #" } },
+};
+
+static const char *const *glyph(char ch)
+{
+    for (size_t i = 0; i < sizeof font / sizeof font[0]; i++)
+        if (font[i].ch == ch)
+            return font[i].row;
+    return NULL;                  /* unknown letter: skipped */
+}
+
+static void banner(void)
+{
+    static const char *words[]  = { "MEHMET",    "LINUX"     };
+    static const char *colors[] = { BOLD CYAN,   BOLD YELLOW };
+
+    for (int r = 0; r < FONT_ROWS; r++) {
+        char line[1024];
+        size_t n = 0;
+        for (int w = 0; w < 2; w++) {
+            n += snprintf(line + n, sizeof line - n, "%s", colors[w]);
+            for (const char *c = words[w]; *c; c++) {
+                const char *const *g = glyph(*c);
+                if (!g)
+                    continue;
+                for (const char *p = g[r]; *p; p++)
+                    n += snprintf(line + n, sizeof line - n, "%s",
+                                  *p == '#' ? "█" : " ");
+                n += snprintf(line + n, sizeof line - n, " ");  /* gap */
+            }
+            n += snprintf(line + n, sizeof line - n, "   "); /* word gap */
+        }
+        say("%s" RESET "\n", line);
+    }
+}
+
+/* System information, laid out for the 80x25 VGA screen:
+ * long values get a whole row, short ones share a row in two columns. */
+#define INFO_LINES 12
+static char info[INFO_LINES][192];
 static int n_info;
 
 static void add_info(const char *label, const char *fmt, ...)
@@ -189,23 +244,22 @@ static void add_info(const char *label, const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(value, sizeof value, fmt, ap);
     va_end(ap);
-    if (n_info < INFO_LINES)    /* 58 columns of value: fits 80x25 VGA */
+    if (n_info < INFO_LINES)    /* 9 + 1 + 69 = 79 columns */
         snprintf(info[n_info++], sizeof info[0],
-                 YELLOW "%-10s" RESET " %.47s", label, value);
+                 YELLOW "%-9s" RESET " %.69s", label, value);
+}
+
+static void add_info2(const char *l1, const char *v1,
+                      const char *l2, const char *v2)
+{
+    if (n_info < INFO_LINES)    /* two columns of 40 */
+        snprintf(info[n_info++], sizeof info[0],
+                 YELLOW "%-9s" RESET " %-29.29s "
+                 YELLOW "%-9s" RESET " %.29s", l1, v1, l2, v2);
 }
 
 static void show_info(void)
 {
-    static const char *logo[] = {
-        CYAN BOLD " __  __        " RESET,
-        CYAN BOLD "|  \\/  |       " RESET,
-        CYAN BOLD "| \\  / |       " RESET,
-        CYAN BOLD "| |\\/| |       " RESET,
-        CYAN BOLD "| |  | |       " RESET,
-        CYAN BOLD "|_|  |_| LINUX " RESET,
-    };
-    const int n_logo = sizeof logo / sizeof logo[0];
-
     struct utsname u;
     struct sysinfo si;
     char os[96], host[65], ver[512], cmdline[256];
@@ -257,30 +311,33 @@ static void show_info(void)
     }
 
     unsigned long mb = 1024 * 1024 / si.mem_unit;
+    char kernel[160], init[64], uptime[32], memory[64], procs[16];
+    snprintf(kernel, sizeof kernel, "%s %s", u.sysname, u.release);
+    snprintf(init,   sizeof init,   "/init, PID %d (our C program)", getpid());
+    snprintf(uptime, sizeof uptime, "%ld min %ld s",
+             si.uptime / 60, si.uptime % 60);
+    snprintf(memory, sizeof memory, "%lu MiB used / %lu MiB",
+             (si.totalram - si.freeram) / mb, si.totalram / mb);
+    snprintf(procs,  sizeof procs,  "%d", si.procs);
+
     n_info = 0;
     snprintf(info[n_info++], sizeof info[0],
-             BOLD GREEN "root" RESET "@" BOLD GREEN "%s" RESET, host);
-    snprintf(info[n_info++], sizeof info[0], "-----------------");
+             BOLD GREEN "root" RESET "@" BOLD GREEN "%s" RESET
+             "  -  " BOLD "Welcome to Mehmet Linux!" RESET, host);
     add_info("OS",        "%s", os);
-    add_info("Arch",      "%s", u.machine);
-    add_info("Kernel",    "%s %s", u.sysname, u.release);
+    add_info2("Kernel",   kernel,   "Arch",   u.machine);
     add_info("Build",     "%s", u.version);
     add_info("Compiler",  "%s", compiler);
-    add_info("Init",      "/init, PID %d (our own C program)", getpid());
-    add_info("Shell",     "mehmet# (built into /init)");
-    add_info("Uptime",    "%ld min %ld s", si.uptime / 60, si.uptime % 60);
+    add_info2("Init",     init,     "Shell",  "mehmet# (built into /init)");
+    add_info2("Uptime",   uptime,   "Memory", memory);
     add_info("CPU",       "%s (x%ld)", cpu, sysconf(_SC_NPROCESSORS_ONLN));
-    add_info("Memory",    "%lu MiB used / %lu MiB",
-             (si.totalram - si.freeram) / mb, si.totalram / mb);
-    add_info("Processes", "%d", si.procs);
-    add_info("Mounts",    "%s", mounts);
+    add_info2("Processes", procs,   "Mounts", mounts);
     add_info("Boot args", "%s", cmdline);
 
-    /* print logo and info side by side */
-    int rows = n_info > n_logo ? n_info : n_logo;
-    for (int i = 0; i < rows; i++)
-        say("%s  %s\n", i < n_logo ? logo[i] : "               ",
-            i < n_info ? info[i] : "");
+    /* big banner on top, information below it */
+    banner();
+    for (int i = 0; i < n_info; i++)
+        say("%s\n", info[i]);
     say("\n");
 }
 
@@ -401,8 +458,7 @@ int main(void)
 
     /* 3. welcome + system information */
     say(CLEAR);
-    say(BOLD "Welcome to Mehmet Linux!" RESET "\n");
-    show_info();
+    show_info();                  /* banner + system information */
 
     /* 4. our first separate program */
     run_program("/bin/hello");
