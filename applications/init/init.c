@@ -10,8 +10,14 @@
  *   2. opens the screen and serial consoles, sets the hostname
  *   3. shows full system information     (like `neofetch`)
  *   4. starts /bin/hello as a NEW process (fork + execve)
- *   5. runs a tiny shell: help, info, hello, dmesg, clear, reboot, poweroff
+ *   5. runs a tiny shell: help, info, hello, ls, cat, echo, df, install,
+ *      dmesg, clear, reboot, poweroff
  *   6. reacts to Ctrl+Alt+Del and to the ACPI power button
+ *
+ * The same /init runs in two places (lesson 4):
+ *   - LIVE:      booted from the ISO, "/" is a RAM filesystem (initramfs)
+ *   - INSTALLED: booted from the hard disk, "/" is the ext4 partition, so
+ *                files are kept between boots (see the boot counter)
  *
  * Shutdown and reboot are NOT automatic in Linux: a program must ask the
  * kernel with the reboot() system call. On a normal distribution systemd
@@ -33,6 +39,8 @@
 #include <sys/mount.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
+#include <sys/sysmacros.h>
 #include <sys/sysinfo.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
@@ -134,8 +142,12 @@ static void read_key(const char *path, const char *key, char *out, size_t size)
 /* ------------------------------------------------------------------ */
 /* Running another program: fork() + execve()                          */
 /* ------------------------------------------------------------------ */
-static void run_program(const char *path)
+static void run_program(const char *path, char *const argv[])
 {
+    if (access(path, X_OK) < 0) {
+        say("%s: not available here\n", path);
+        return;
+    }
     int pipefd[2];
     if (pipe(pipefd) < 0) {
         say("pipe failed: %s\n", strerror(errno));
@@ -153,7 +165,6 @@ static void run_program(const char *path)
         dup2(pipefd[1], STDERR_FILENO);
         close(pipefd[0]);
         close(pipefd[1]);
-        char *argv[] = { (char *)path, NULL };
         char *envp[] = { "PATH=/bin", NULL };
         execve(path, argv, envp); /* only returns on error */
         _exit(127);
@@ -173,6 +184,51 @@ static void run_program(const char *path)
     if (WIFEXITED(status))
         say("[init] %s (PID %d) exited with status %d\n",
             path, pid, WEXITSTATUS(status));
+}
+
+/* ------------------------------------------------------------------ */
+/* Where is "/"? In RAM (live) or on a disk partition (installed)      */
+/* ------------------------------------------------------------------ */
+#define EXT4_MAGIC 0xEF53          /* statfs() f_type of ext2/3/4 */
+static int root_on_disk;
+static int boot_count;
+
+static void check_root(void)
+{
+    struct statfs fs;
+    root_on_disk = statfs("/", &fs) == 0 && fs.f_type == EXT4_MAGIC;
+    if (!root_on_disk)
+        return;
+
+    /* The boot counter: a file on the disk. In RAM it would start
+     * from zero every time; on the disk it keeps counting. */
+    char buf[32] = "0";
+    read_file("/etc/boot-count", buf, sizeof buf);
+    boot_count = atoi(buf) + 1;
+    FILE *f = fopen("/etc/boot-count", "w");
+    if (f) {
+        fprintf(f, "%d\n", boot_count);
+        fclose(f);
+    }
+    sync();
+}
+
+/* Name of the device "/" lives on, e.g. "vda1": the kernel shows every
+ * block device as /sys/dev/block/MAJOR:MINOR -> .../block/vda/vda1 */
+static void root_device(char *out, size_t size)
+{
+    struct stat st;
+    char link[64], target[256];
+    snprintf(out, size, "?");
+    if (stat("/", &st) < 0)
+        return;
+    snprintf(link, sizeof link, "/sys/dev/block/%u:%u",
+             major(st.st_dev), minor(st.st_dev));
+    ssize_t n = readlink(link, target, sizeof target - 1);
+    if (n <= 0)
+        return;
+    target[n] = '\0';
+    snprintf(out, size, "/dev/%s", strrchr(target, '/') + 1);
 }
 
 /* ------------------------------------------------------------------ */
@@ -332,6 +388,16 @@ static void show_info(void)
     add_info2("Uptime",   uptime,   "Memory", memory);
     add_info("CPU",       "%s (x%ld)", cpu, sysconf(_SC_NPROCESSORS_ONLN));
     add_info2("Processes", procs,   "Mounts", mounts);
+    if (root_on_disk) {
+        char dev[64];
+        struct statfs fs;
+        root_device(dev, sizeof dev);
+        statfs("/", &fs);
+        add_info("Root", "%s, ext4, %lu MiB, on disk: files are kept (boot #%d)",
+                 dev, (unsigned long)(fs.f_blocks * fs.f_bsize >> 20), boot_count);
+    } else {
+        add_info("Root", "RAM (live system, nothing is saved). Type: install");
+    }
     add_info("Boot args", "%s", cmdline);
 
     /* big banner on top, information below it */
@@ -363,6 +429,9 @@ static void power(int how)
 {
     say("[init] %s...\n", how == RB_POWER_OFF ? "Powering off" : "Rebooting");
     sync();                       /* flush any cached disk writes */
+    /* make the disk filesystem read-only: it is now "clean" and needs
+     * no repair at the next boot (a RAM root just ignores this) */
+    mount(NULL, "/", NULL, MS_REMOUNT | MS_RDONLY, NULL);
     reboot(how);                  /* if this returns, it failed */
     say("[init] reboot(%s) failed: %s. Halting the CPU instead.\n",
         how == RB_POWER_OFF ? "POWER_OFF" : "AUTOBOOT", strerror(errno));
@@ -399,12 +468,92 @@ static void help(void)
     say("Commands:\n"
         "  info      full system and kernel information\n"
         "  hello     run /bin/hello as a new process\n"
+        "  ls [dir]  list files            cat FILE   show a file\n"
+        "  echo TEXT > FILE                write a file (>> adds to it)\n"
+        "  df        size and free space of /\n"
+        "  install   install Mehmet Linux on a hard disk (live ISO only)\n"
         "  dmesg     the kernel's message log\n"
         "  clear     clear the screen\n"
         "  reboot    restart the machine\n"
         "  poweroff  switch the machine off\n"
         "  help      this list\n"
         "Also: Ctrl+Alt+Del reboots, the VM's power button powers off.\n");
+}
+
+static void cmd_ls(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (!d) {
+        say("ls: %s: %s\n", dir, strerror(errno));
+        return;
+    }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.')
+            continue;
+        char path[512];
+        struct stat st;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        if (lstat(path, &st) < 0)
+            continue;
+        if (S_ISDIR(st.st_mode))
+            say(BOLD CYAN "%s/" RESET "\n", e->d_name);
+        else
+            say("%-24s %8lld bytes\n", e->d_name, (long long)st.st_size);
+    }
+    closedir(d);
+}
+
+static void cmd_cat(const char *path)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        say("cat: %s: %s\n", path, strerror(errno));
+        return;
+    }
+    char buf[512];
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof buf)) > 0)
+        for (int i = 0; i < n_consoles; i++)
+            if (write(consoles[i], buf, n) < 0) { }
+    close(fd);
+}
+
+/* echo TEXT  |  echo TEXT > FILE  |  echo TEXT >> FILE */
+static void cmd_echo(char *args)
+{
+    char *redir = strchr(args, '>');
+    if (!redir) {
+        say("%s\n", args);
+        return;
+    }
+    int append = redir[1] == '>';
+    char *file = redir + 1 + append;
+    while (*file == ' ')
+        file++;
+    char *end = redir;                     /* trim spaces before '>' */
+    while (end > args && end[-1] == ' ')
+        end--;
+    *end = '\0';
+    FILE *f = fopen(file, append ? "a" : "w");
+    if (!f) {
+        say("echo: %s: %s\n", file, strerror(errno));
+        return;
+    }
+    fprintf(f, "%s\n", args);
+    fclose(f);
+    sync();                                /* write it to the disk now */
+}
+
+static void cmd_df(void)
+{
+    struct statfs fs;
+    if (statfs("/", &fs) < 0)
+        return;
+    unsigned long long total = (unsigned long long)fs.f_blocks * fs.f_bsize >> 20;
+    unsigned long long avail = (unsigned long long)fs.f_bavail * fs.f_bsize >> 20;
+    say("/  %s  %llu MiB total, %llu MiB free\n",
+        root_on_disk ? "ext4 on disk" : "RAM (rootfs)", total, avail);
 }
 
 static void run_command(char *line)
@@ -419,7 +568,19 @@ static void run_command(char *line)
     if (*line == '\0')                     return;
     else if (!strcmp(line, "help"))        help();
     else if (!strcmp(line, "info"))        show_info();
-    else if (!strcmp(line, "hello"))       run_program("/bin/hello");
+    else if (!strcmp(line, "hello"))       run_program("/bin/hello", (char *[]){ "/bin/hello", NULL });
+    else if (!strcmp(line, "install") || !strncmp(line, "install ", 8)) {
+        char *disk = line[7] ? line + 8 : NULL;
+        while (disk && *disk == ' ')
+            disk++;
+        run_program("/bin/install", (char *[]){ "/bin/install", disk, NULL });
+    }
+    else if (!strcmp(line, "ls"))          cmd_ls("/");
+    else if (!strncmp(line, "ls ", 3))     cmd_ls(line + 3);
+    else if (!strncmp(line, "cat ", 4))    cmd_cat(line + 4);
+    else if (!strcmp(line, "echo"))        say("\n");
+    else if (!strncmp(line, "echo ", 5))   cmd_echo(line + 5);
+    else if (!strcmp(line, "df"))          cmd_df();
     else if (!strcmp(line, "dmesg"))       show_dmesg();
     else if (!strcmp(line, "clear"))       say(CLEAR);
     else if (!strcmp(line, "reboot"))      power(RB_AUTOBOOT);
@@ -456,12 +617,15 @@ int main(void)
         strstr(cmdline, "quiet"))
         klogctl(8, NULL, 1);      /* SYSLOG_ACTION_CONSOLE_LEVEL = 1 */
 
+    /* is "/" in RAM or on a disk? count boots if on disk */
+    check_root();
+
     /* 3. welcome + system information */
     say(CLEAR);
     show_info();                  /* banner + system information */
 
     /* 4. our first separate program */
-    run_program("/bin/hello");
+    run_program("/bin/hello", (char *[]){ "/bin/hello", NULL });
 
     /* 6. Ctrl+Alt+Del and the power button */
     struct sigaction sa = { 0 };

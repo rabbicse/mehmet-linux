@@ -1,12 +1,12 @@
-# Lesson 4: Install on a disk partition, a boot splash screen and a live USB
+# Lesson 4: Install Mehmet Linux on a hard disk, from the live ISO
 
-**Goal:** install Mehmet Linux onto a hard disk the way Ubuntu or Windows are installed: a partition table, a formatted partition, and GRUB in the disk's first sector. Then boot it with no ISO, behind a graphical splash screen, and write the image to a real USB stick.
+**Goal:** do what you do with Ubuntu: start a computer with an **empty hard disk** from the ISO (the *live* system, running from RAM), type `install`, and Mehmet Linux partitions the disk, copies itself onto it and installs GRUB. After that the computer boots from its own disk, with no ISO, and files you create are **kept** across reboots.
 
-**Sources:** [`scripts/make-disk.sh`](../scripts/make-disk.sh) (the installer), [`iso/grub.cfg`](../iso/grub.cfg) (menu), [`iso/theme/theme.txt`](../iso/theme/theme.txt) (menu layout), [`scripts/make-splash.py`](../scripts/make-splash.py) (draws the splash picture)
+**Sources:** [`applications/installer/install.c`](../applications/installer/install.c) (the installer), [`kernel/mehmet.config`](../kernel/mehmet.config) (disk drivers, bottom), [`iso/grub-installed.cfg`](../iso/grub-installed.cfg) (menu of the installed system), [`scripts/make-install-files.sh`](../scripts/make-install-files.sh) (prepares the files the installer copies), [`iso/theme/`](../iso/theme/) (splash screen)
 
-**Time:** about 1.5 hours.
+**Time:** about 2 hours.
 
-**You need from earlier lessons:** sector 0 and `55 AA` (lesson 1), stage 1 loading stage 2 (lesson 2), GRUB, kernel, initramfs (lesson 3).
+**You need from earlier lessons:** sector 0 and `55 AA` (lesson 1), stage 1 loading stage 2 (lesson 2), GRUB, kernel, initramfs, system calls, `/init` (lesson 3).
 
 ---
 
@@ -14,36 +14,49 @@
 
 ### 1. Live system vs. installed system
 
-| | Live (lesson 3: ISO / USB) | Installed (this lesson) |
-|-|----------------------------|-------------------------|
-| Where the files are | inside a read-only image | in a partition you can write to |
-| Typical use | try an OS, install it, rescue a PC | daily use |
-| Who put GRUB there | `grub-mkrescue` | the installer (`grub-install`, here our script) |
+```mermaid
+flowchart LR
+    subgraph Before["Before: live (lesson 3)"]
+        I1["ISO"] -->|GRUB loads| K1["kernel + initramfs"]
+        K1 --> R1["/ = RAM<br/>lost at power off"]
+    end
+    subgraph After["After install (this lesson)"]
+        D2["hard disk vda"] -->|GRUB loads| K2["kernel"]
+        K2 -->|"mounts root=PARTUUID=…"| R2["/ = ext4 on vda1<br/>kept forever"]
+    end
+    Before -->|"install vda"| After
+```
 
-Ubuntu's installer does exactly what our script does: partition the disk, format a partition, copy files, install the bootloader.
+| | Live (ISO / USB) | Installed (hard disk) |
+|-|------------------|------------------------|
+| Started from | the ISO | the computer's own disk |
+| `/` (root filesystem) | initramfs, unpacked into **RAM** | **ext4** partition on the disk |
+| After power off | everything you did is gone | files are kept |
+| Initramfs needed? | yes, it *is* the system | no (our kernel has the disk drivers built in) |
 
 ### 2. Partitions and the partition table
 
-A disk is just a long row of 512-byte sectors, numbered from 0 (**LBA**, Logical Block Address). A **partition** is a range of sectors used for one purpose, for example one filesystem. The **partition table** lists the partitions.
+A disk is a long row of 512-byte sectors, numbered from 0 (**LBA**, Logical Block Address). A **partition** is a range of sectors used for one purpose, usually one filesystem. The **partition table** lists the partitions.
 
-The classic PC partition table lives *inside the boot sector*: the **MBR** (Master Boot Record). Lesson 1's boot sector had 510 bytes of code. A real MBR shares the sector:
+The classic PC partition table lives *inside the boot sector*, the **MBR** (Master Boot Record). Lesson 1's boot sector had 510 bytes of code; a real MBR shares the sector:
 
 ```
  Sector 0 (512 bytes) = MBR
- ┌─────────────────────────────┬──────────────────────────────┬───────┐
- │ boot code                   │ partition table              │ 55 AA │
- │ bytes 0 … 439               │ bytes 446 … 509              │ 510-  │
- │                             │ 4 entries × 16 bytes         │ 511   │
- └─────────────────────────────┴──────────────────────────────┴───────┘
+ ┌─────────────────────────────┬─────────┬──────────────────────────┬───────┐
+ │ boot code (GRUB boot.img)   │ disk ID │ partition table          │ 55 AA │
+ │ bytes 0 … 439               │ 440-443 │ 446 … 509: 4 × 16 bytes  │       │
+ └─────────────────────────────┴─────────┴──────────────────────────┴───────┘
 ```
 
-Each 16-byte entry says: is it bootable (`0x80`), what type it is (`0x83` = Linux), where it starts (LBA) and how many sectors it has.
+Each 16-byte entry says: bootable or not (`0x80`), type (`0x83` = Linux), first sector, number of sectors. The 4-byte **disk ID** plus the partition number make the partition's unique name, its **PARTUUID**, for example `4d1f20aa-01`.
 
-(Newer PCs use **GPT**, a bigger partition table that goes with UEFI. The idea is the same; MBR is simpler to read by hand, so we start there.)
+(Newer PCs use **GPT**, a bigger partition table that goes with UEFI. The idea is the same; MBR is simpler to read by hand.)
 
-### 3. A filesystem
+### 3. Filesystems
 
-A partition is only raw sectors. A **filesystem** organises them into files and folders: it stores names, sizes, and which sectors belong to which file. Making an empty filesystem is called **formatting**. We use **ext4**, the standard Linux filesystem, and give it the **label** `MEHMET` so it can be found by name.
+A partition is only raw sectors. A **filesystem** organises them into files and folders. **ext4** is the standard Linux filesystem. Making an empty filesystem is called **formatting**.
+
+Our installer does not format and copy file by file. It writes a **ready-made filesystem image** (`rootfs.img`, built on your PC) onto the partition, then asks the kernel to **grow** the filesystem to fill the whole partition. Many real installers work this way (*image-based install*), because it is fast and always gives the same result.
 
 ### 4. How GRUB boots from a disk
 
@@ -52,242 +65,293 @@ A boot sector has only 440 bytes for code: far too small to understand partition
 ```mermaid
 flowchart LR
     B["BIOS"] -->|"loads LBA 0<br/>to 0x7C00"| BI["boot.img<br/>440 bytes, in the MBR"]
-    BI -->|"loads LBA 1"| C1["core.img, first sector<br/>(diskboot)"]
-    C1 -->|"loads LBA 2 … 66"| C2["core.img, rest<br/>drivers: biosdisk, part_msdos, ext2"]
-    C2 -->|"search --label MEHMET<br/>then read files"| P["partition 1<br/>/boot/grub/grub.cfg<br/>/boot/grub/i386-pc/*.mod"]
-    P -->|"menu, splash"| K["load vmlinuz +<br/>initramfs, start Linux"]
+    BI -->|"loads LBA 1"| C1["core.img, 1st sector"]
+    C1 -->|"loads LBA 2 … 66"| C2["core.img, rest<br/>drivers: biosdisk,<br/>part_msdos, ext2, search"]
+    C2 -->|"search --label MEHMET"| P["partition 1 (ext4)<br/>/boot/grub/grub.cfg"]
+    P -->|"menu + splash"| K["/boot/vmlinuz<br/>root=PARTUUID=…"]
 ```
 
-- **`boot.img`** is GRUB's stage 1: like our `stage1.asm`, it only loads the next sector.
-- **`core.img`** is like our stage 2, but it also contains small drivers: `biosdisk` (read sectors through the BIOS), `part_msdos` (understand an MBR partition table), `ext2` (read ext2/3/4 files) and `search` (find a partition by its label).
-- core.img goes in the **gap** between the MBR and the first partition. That is why partitions usually start at sector 2048 (1 MiB): it leaves room for the bootloader.
-- Everything else (the menu, the fonts, the splash picture, more drivers called **modules**, `*.mod`) is read as normal files from the partition.
+- **`boot.img`** = GRUB's stage 1, like our `stage1.asm`: it only loads the next sector.
+- **`core.img`** = like our stage 2, but with small drivers: read sectors through the BIOS (`biosdisk`), understand the MBR (`part_msdos`), read ext2/3/4 (`ext2`), find a partition by its label (`search`).
+- core.img goes in the **gap** between the MBR and the first partition. That is why partitions start at sector 2048 (1 MiB): it leaves room for the bootloader.
+- Everything else (menu, fonts, splash picture, more drivers called **modules**) is read as normal files from the partition.
 
-### 5. The final disk layout
+### 5. The kernel needs disk drivers now
+
+In lesson 3 the kernel never touched a disk: GRUB put everything into RAM. Now the kernel must **find the disk, read the partition table, and mount ext4** by itself. New options at the bottom of [`kernel/mehmet.config`](../kernel/mehmet.config):
+
+| Option | Why |
+|--------|-----|
+| `BLOCK`, `BLK_DEV` | the block layer: support for any device made of sectors |
+| `VIRTIO_PCI`, `VIRTIO_BLK` | virtio disks `/dev/vda`: QEMU, KVM, virt-manager |
+| `ATA`, `SATA_AHCI`, `ATA_PIIX`, `SCSI`, `BLK_DEV_SD`, `BLK_DEV_SR` | SATA/IDE disks `/dev/sda` and CD drives `/dev/sr0`: real PCs, VMware, VirtualBox |
+| `MSDOS_PARTITION` | read an MBR partition table → `/dev/vda1` appears |
+| `EXT4_FS` | mount the installed system |
+| `ISO9660_FS` | the installer mounts the ISO to read the files it copies |
+| `DEVTMPFS_MOUNT` | with no initramfs, mount `/dev` automatically before starting `/init` |
+
+### 6. The final disk
 
 ```
- build/mehmet-disk.img (64 MiB)
- LBA 0        ┌─────────────────────────────────────────────┐
-              │ MBR: GRUB boot.img + partition table + 55AA │
- LBA 1        ├─────────────────────────────────────────────┤
-              │ GRUB core.img (~33 KiB)                      │
- LBA ~67      ├─────────────────────────────────────────────┤
-              │ empty gap                                    │
- LBA 2048     ├─────────────────────────────────────────────┤  ← partition 1 (ext4, "MEHMET")
-              │ /boot/vmlinuz                                │
-              │ /boot/initramfs.cpio.gz                      │
-              │ /boot/grub/grub.cfg       menu               │
-              │ /boot/grub/fonts/         font               │
-              │ /boot/grub/themes/mehmet/ splash + layout    │
-              │ /boot/grub/i386-pc/       GRUB modules       │
- LBA 131071   └─────────────────────────────────────────────┘
+ /dev/vda (512 MiB)
+ LBA 0       ┌──────────────────────────────────────────────┐
+             │ MBR: GRUB boot.img · disk ID · table · 55AA  │
+ LBA 1       ├──────────────────────────────────────────────┤
+             │ GRUB core.img (~33 KiB)                      │
+ LBA 67      ├──────────────────────────────────────────────┤
+             │ empty gap                                    │
+ LBA 2048    ├──────────────────────────────────────────────┤  /dev/vda1: ext4, label MEHMET
+             │ /init  /bin/hello  /etc/…  /root/            │  = "/" of the installed system
+             │ /boot/vmlinuz                                │
+             │ /boot/grub/grub.cfg  fonts/  themes/  i386-pc/│
+             │ … free space for your files …                │
+ last sector └──────────────────────────────────────────────┘
 ```
-
-### 6. Doing it without root
-
-The normal tools (`mount`, `grub-install /dev/sdX`) need administrator rights, because they work on real devices. Our disk is a *file*, so we use tools that can work on a file directly. That also shows you each step that `grub-install` hides:
-
-| Normal installer step | Needs root | Our replacement |
-|-----------------------|------------|-----------------|
-| `fdisk /dev/sda` | yes | `sfdisk build/mehmet-disk.img` |
-| `mkfs.ext4 /dev/sda1`, `mount`, `cp` | yes | `mke2fs -d folder -E offset=…`: format *and* fill from a folder |
-| `grub-install /dev/sda` | yes | `grub-mkimage` (make core.img) + two `dd` commands (write boot.img and core.img) |
 
 ---
 
 ## Steps
 
-### Step 1: Read the installer script
-
-**Do:** open [`scripts/make-disk.sh`](../scripts/make-disk.sh). It has 5 numbered parts; this lesson follows them.
-
-### Step 2: Run it
-
-The kernel and initramfs from lesson 3 must exist (`make iso` built them).
+### Step 1: Rebuild the kernel with disk drivers
 
 **Do:**
 
 ```
-make disk
+make kernel-config
+```
+
+```
+make kernel
+```
+
+**You should see:** new lines like `CC drivers/block/virtio_blk.o` and `CC fs/ext4/super.o`, then `OK: kernel built`.
+
+**What happened:** the options from concept 5 were added to the kernel. Check:
+
+```
+grep -E "VIRTIO_BLK|EXT4_FS=|ISO9660" build/kernel/.config
+```
+
+### Step 2: Read the installer
+
+**Do:** open [`applications/installer/install.c`](../applications/installer/install.c). `main()` follows 6 numbered steps; the comment at the top of the file lists them.
+
+**What happened:** every step is one or two system calls:
+
+| Step | Code | System call |
+|------|------|-------------|
+| 1. find the ISO | try `mount(dev, "/cdrom", "iso9660")` on every disk in `/sys/block`, until `/cdrom/mehmet/rootfs.img` exists | `mount` |
+| 2. partition table | fill a 512-byte array: boot code, disk ID, one partition entry (`0x80`, `0x83`, start 2048, size), `55 AA` | (in memory) |
+| 3. install GRUB | write `core.img` at byte 512 (sector 1), then the MBR at byte 0 of `/dev/vda` | `pwrite` |
+| 4. re-read partitions | ask the kernel to read the new table: `/dev/vda1` appears | `ioctl(BLKRRPART)` |
+| 5. copy the system | copy `rootfs.img` onto `/dev/vda1`, 1 MiB at a time | `read`, `pwrite` |
+| 6. grow ext4 | mount `/dev/vda1`, ask ext4 to grow to the partition size | `mount`, `ioctl(EXT4_IOC_RESIZE_FS)` |
+
+Notice there is no special "disk API": `/dev/vda` is a file. Writing byte 0 of that file writes sector 0 of the disk.
+
+Safety: `install` with no disk name only **lists** disks. It never offers the ISO itself, read-only disks or CD drives.
+
+### Step 3: Build the ISO
+
+**Do:**
+
+```
+make iso
+```
+
+**You should see:** `OK: installer files -> build/isoroot/mehmet (system image 16 MiB)` and then `OK: bootable ISO`.
+
+**What happened:** [`scripts/make-install-files.sh`](../scripts/make-install-files.sh) prepared what the installer copies, inside the ISO's folder `/mehmet/`:
+
+| File | What it is | How it is made |
+|------|------------|----------------|
+| `rootfs.img` | the installed system: an ext4 filesystem, label `MEHMET` | `mke2fs -d build/rootfs-disk` fills a new filesystem from a folder, no mount, no root |
+| `boot.img` | GRUB stage 1 (MBR code) | copied from `/usr/lib/grub/i386-pc/` |
+| `core.img` | GRUB stage 2 | `grub-mkimage` with 5 drivers and a 2-line start-up script: `search --label MEHMET`, `set prefix=…/boot/grub` |
+
+The live initramfs also got a new program: `/bin/install`.
+
+Look inside the system image without mounting it:
+
+```
+debugfs -R "ls -l /" build/isoroot/mehmet/rootfs.img
+```
+
+### Step 4: Start a computer with an empty disk and the ISO
+
+**Do:**
+
+```
+make hdd-erase
+```
+
+```
+make install-run
+```
+
+**You should see:** the splash screen with the entry **"Mehmet Linux 0.1 (live, runs from RAM)"**, then the boot screen with:
+
+```
+Root      RAM (live system, nothing is saved). Type: install
+```
+
+**What happened:** `make hdd-erase` created `build/hdd.img`: a 512 MiB file full of zeros, a brand-new empty disk. QEMU got two disks, like a new PC with a USB stick plugged in:
+
+| Disk | Boot order | Name inside Linux |
+|------|------------|-------------------|
+| `build/hdd.img` (empty) | 2nd | `/dev/vda` (it is connected first) |
+| `build/mehmet-linux.iso` | **1st** (`bootindex=1`) | `/dev/vdb` |
+
+Why does the ISO boot first? The BIOS tries only the *first* hard disk in its list; if that one has no `55 AA` it does not try the next hard disk. Real PCs are the same, which is why you choose the USB stick in the boot menu to install an OS.
+
+### Step 5: List the disks
+
+**Do:** in the Mehmet Linux window, type:
+
+```
+install
 ```
 
 **You should see:**
 
 ```
-./scripts/make-disk.sh
-OK: installed disk -> build/mehmet-disk.img
-Device                 Boot Start    End Sectors Size Id Type
-build/mehmet-disk.img1 *     2048 131071  129024  63M 83 Linux
+Disks you can install Mehmet Linux on:
+  vda       512 MiB
+To ERASE a disk and install on it, type for example:  install vda
 ```
 
-**What happened**, part by part:
+**What happened:** the installer read `/sys/block/` (the kernel lists every disk there), skipped `vdb` because it holds the ISO, and showed the size from `/sys/block/vda/size`.
 
-**Part 1: the files of the partition.** The script copies everything that must be *inside* the partition into a folder, `build/diskroot/`: the kernel, the initramfs, the GRUB menu, font, theme, and GRUB's modules from `/usr/lib/grub/i386-pc/`.
-
-**Part 2: core.img.** `grub-mkimage` builds GRUB's stage 2 with exactly 5 modules built in. It also embeds a tiny start-up script (`build/grub-early.cfg`):
-
-```
-search --no-floppy --label MEHMET --set=root
-set prefix=($root)/boot/grub
-```
-
-meaning: "find the partition labelled MEHMET, and from now on read files from its `/boot/grub`". Searching by label works no matter which disk number the BIOS gives our disk.
-
-**Part 3: the partition table.** `truncate` creates a 64 MiB file full of zeros: an empty "disk". Then `sfdisk` writes the partition table:
-
-```
-label: dos
-start=2048, type=83, bootable
-```
-
-`dos` = MBR format; one partition starting at sector 2048, type `83` (Linux), marked bootable, up to the end of the disk.
-
-**Part 4: format the partition.** `mke2fs -t ext4 -L MEHMET -d build/diskroot -E offset=1048576` creates an ext4 filesystem labelled MEHMET and copies the folder into it. `offset=1048576` (2048 × 512 bytes) tells it the partition starts 1 MiB into the file.
-
-**Part 5: install GRUB.** Two `dd` commands, which copy bytes into a file at a given position:
-
-1. `boot.img` → sector 0, but **only the first 440 bytes**. Bytes 440–511 hold the partition table we just wrote and the `55 AA` signature; overwriting them would destroy the partition table.
-2. `core.img` → sector 1 onwards (`seek=1`).
-
-`conv=notrunc` means "write into the file, don't cut it short".
-
-**If it goes wrong:** `cp: cannot stat 'build/kernel/arch/x86/boot/bzImage'` → run `make iso` (lesson 3) first.
-
-### Step 3: Look at the MBR yourself
+### Step 6: Install
 
 **Do:**
 
 ```
-xxd -s 446 -l 66 build/mehmet-disk.img
+install vda
 ```
 
 **You should see:**
 
 ```
-000001be: 8020 2100 8328 2008 0008 0000 00f8 0100  . !..( .........
-000001ce: 0000 0000 0000 0000 0000 0000 0000 0000  ................
-000001de: 0000 0000 0000 0000 0000 0000 0000 0000  ................
-000001ee: 0000 0000 0000 0000 0000 0000 0000 0000  ................
-000001fe: 55aa                                     U.
+Installing Mehmet Linux on /dev/vda (512 MiB). Everything on it is erased.
+[1/6] installation medium: /dev/vdb mounted at /cdrom
+[2/6] partition table: /dev/vda1, sectors 2048-1048575, type 83 (Linux)
+[3/6] GRUB: boot.img in the MBR, core.img in sectors 1-66
+[4/6] kernel re-read the partition table: /dev/vda1 exists
+[5/6] copying the system (ext4 filesystem image) to /dev/vda1
+        6%  (1 of 16 MiB)
+       12%  (2 of 16 MiB)
+      ...
+      100%  (16 of 16 MiB)
+[6/6] filesystem grown to 502 MiB
+
+Done! Mehmet Linux is installed on /dev/vda.
 ```
 
-**What happened:** byte 446 (`0x1BE`) is the first partition entry. Decode it:
+**What happened:** the 6 steps of the installer, each printing one line. The filesystem image was only 16 MiB; step 6 grew it to fill the 511 MiB partition (502 MiB usable after ext4's own tables). Check the partition from the shell:
 
-| Bytes | Value | Meaning |
-|-------|-------|---------|
-| `80` | 0x80 | bootable |
-| `20 21 00` | – | start in old CHS format (ignored today) |
-| `83` | 0x83 | type: Linux |
-| `28 20 08` | – | end in CHS format (ignored) |
-| `00 08 00 00` | 0x00000800 = **2048** | first sector (little-endian, as in lesson 1) |
-| `00 f8 01 00` | 0x0001F800 = **129024** | number of sectors = 63 MiB |
+```
+ls /dev
+```
 
-The other three entries are empty, and the sector ends with `55 aa`.
+`vda1` is there now.
 
-### Step 4: Look inside the partition (without mounting it)
+### Step 7: Boot from the disk, without the ISO
+
+First, what happens if you just reboot with the ISO still in? Type `reboot`. The ISO's menu now has a new first entry, **"Boot the installed system from the hard disk"**, and boots it after 5 seconds. [`iso/grub.cfg`](../iso/grub.cfg) checks partition 1 of the first disks for `/boot/grub/grub.cfg` and `/etc/os-release`, and if it finds them, hands over to that menu with `configfile`. Ubuntu's ISO has the same idea ("Boot from next volume").
+
+Now really remove the ISO. **Do:** type `poweroff`, then start the computer with **only** the disk:
+
+```
+make hdd-run
+```
+
+**You should see:** the splash, now with the entry **"Mehmet Linux 0.1 (installed on disk)"**, then:
+
+```
+Root      /dev/vda1, ext4, 502 MiB, on disk: files are kept (boot #1)
+```
+
+**What happened:** there is no ISO any more. The chain is:
+
+1. BIOS → `boot.img` from the disk's MBR → `core.img` from sectors 1–66 (concept 4).
+2. core.img: `search --label MEHMET` → finds `vda1` → reads `/boot/grub/grub.cfg` from it.
+3. That menu ([`iso/grub-installed.cfg`](../iso/grub-installed.cfg)) reads the partition's ID with `probe --part-uuid` and starts the kernel with `root=PARTUUID=…-01 rw rootwait init=/init`. There is **no `initrd` line**.
+4. The kernel finds the virtio disk, reads its partition table, finds the partition with that PARTUUID, mounts it as `/` (ext4, read-write), mounts `/dev`, and runs `/init` **from the disk**.
+5. `/init` checks what `/` is (`statfs()` returns the ext4 magic number `0xEF53`) and counts the boot in the file `/etc/boot-count`.
+
+### Step 8: Prove that files are kept
+
+**Do:** type each line:
+
+```
+echo my first saved file > /root/note.txt
+```
+
+```
+cat /root/note.txt
+```
+
+```
+reboot
+```
+
+After the reboot:
+
+```
+cat /root/note.txt
+```
+
+**You should see:** `my first saved file` again, and the info screen now says `(boot #2)`.
+
+**What happened:** `echo … > file` called `open()` + `write()` on the ext4 filesystem, then `sync()` to push it to the disk. Before rebooting, `init` calls `sync()` and remounts `/` read-only, so the filesystem is clean. In the live system the same commands work, but the file is in RAM and is gone after a reboot. Try it!
+
+Other new commands: `ls /boot`, `df` (size and free space of `/`), `cat /etc/os-release`.
+
+### Step 9: The same in virt-manager
 
 **Do:**
 
 ```
-debugfs -R "ls -l /boot/grub" "build/mehmet-disk.img?offset=1048576"
+make vm-install
 ```
 
-**You should see:**
+**You should see:** `OK: VM 'mehmet-linux-install' started: empty disk vda + ISO vdb. In it, type: install vda`. Open virt-manager and double-click the VM.
 
-```
-     15   40777 (2)      0      0    4096 17-Dec-2026 01:09 fonts
-     17  100777 (1)      0      0    1474 17-Dec-2026 01:09 grub.cfg
-     18   40777 (2)      0      0    8192 17-Dec-2026 01:09 i386-pc
-    325   40777 (2)      0      0    4096 17-Dec-2026 01:09 themes
-```
+Then, in the VM:
 
-**What happened:** `debugfs` is the ext2/3/4 debugger. It reads the filesystem directly from the file (starting at the partition's offset), so it needs no mount and no root.
+1. type `install vda`
+2. type `reboot`: the ISO's menu boots the installed system by default (`Root /dev/vda1 … (boot #1)`)
+3. type `poweroff`, then remove the ISO:
+   ```
+   make vm-eject
+   ```
+4. start the VM again in virt-manager (▶): it boots from its own disk, with no ISO at all.
 
-### Step 5: Boot the installed disk
+**What happened:** [`scripts/vm.sh`](../scripts/vm.sh) made a VM like a new PC with a USB stick: an empty 512 MiB disk (`build/vm-hdd.img`, `vda`) and the ISO (`vdb`), with the ISO first in the boot order. `make vm-eject` takes the ISO out of the VM's settings (`virsh detach-disk`), like pulling out the USB stick.
 
-**Do:**
+To start over: `./scripts/vm.sh delete-install`, then `make vm-install`.
 
-```
-make disk-run
-```
+### Step 10: The splash screen
 
-**You should see:** the GRUB splash screen, then the same Mehmet Linux screen as in lesson 3. This time there is no ISO: QEMU has only a hard disk.
-
-**What happened:** BIOS → `boot.img` (LBA 0) → `core.img` (LBA 1…) → `search --label MEHMET` → `grub.cfg` from the ext4 partition → menu → kernel + initramfs → `/init`. Each arrow is one of the stages from concept 4.
-
-### Step 6: The splash screen
-
-**Do:** look at the menu while it waits. Press the arrow keys to move, but don't press Enter yet.
-
-**What happened:** a GRUB menu can be plain text or graphical. The graphical one is three ingredients, all in the partition (and in the ISO):
+The GRUB menu of both the ISO and the installed disk is graphical:
 
 | File | Role |
 |------|------|
-| [`iso/grub.cfg`](../iso/grub.cfg) (top part) | switch the screen to graphics mode and load the theme |
+| [`iso/theme/splash.cfg`](../iso/theme/splash.cfg) | switch to graphics mode, load the font and the theme. Both menus load it with `source` |
 | [`iso/theme/splash.png`](../iso/theme/splash.png) | the background picture, 1024×768 |
-| [`iso/theme/theme.txt`](../iso/theme/theme.txt) | where to draw the menu, the help text and the countdown, and in which colours |
+| [`iso/theme/theme.txt`](../iso/theme/theme.txt) | where to draw the menu, the help text and the countdown |
 
-Read the top of `grub.cfg`:
+Two details matter:
 
-```
-insmod all_video      # video drivers (VESA/VBE: ask the graphics card's BIOS for a mode)
-insmod gfxterm        # a terminal that draws on a graphics screen
-insmod png            # to read the picture
-if loadfont $prefix/fonts/unicode.pf2 ; then     # graphics mode has no built-in letters
-    set gfxmode=1024x768,800x600,auto            # try these resolutions in order
-    terminal_output gfxterm
-    set theme=$prefix/themes/mehmet/theme.txt
-fi
-set gfxpayload=text
-```
+- The `if loadfont …` block is a safety net: without graphics GRUB keeps the text menu and still boots.
+- **`set gfxpayload=text`** puts the screen back into 80×25 text mode before Linux starts. Our kernel only has the VGA text console; without this line the Linux screen would stay black.
 
-- `insmod` loads a GRUB module from `/boot/grub/i386-pc/` (that is why the installer copied them).
-- The `if` is a safety net: if anything fails, GRUB keeps the text menu and the computer still boots.
-- **`set gfxpayload=text`** is important: our kernel has only the 80×25 VGA *text* console (no graphics driver). This line puts the screen back into text mode before Linux starts. Without it, the Linux screen would stay black.
+The picture is drawn by [`scripts/make-splash.py`](../scripts/make-splash.py) with the **same pixel font** as the banner in `init.c`. To change it, edit the script, then run `make splash` and `make iso`.
 
-The picture is drawn by [`scripts/make-splash.py`](../scripts/make-splash.py) using the **same pixel font** as the banner in `init.c`, so the splash and the boot screen match. GRUB can only read simple PNGs (8-bit RGB, not interlaced), which is what the script saves.
+### Step 11: Make a live USB stick (real hardware)
 
-### Step 7: Change the splash screen
-
-**Do:** in `scripts/make-splash.py`, change the subtitle text or the colours in `WORDS`. Then run each command:
-
-```
-make splash
-```
-
-```
-make iso disk
-```
-
-```
-make disk-run
-```
-
-**You should see:** your new splash picture.
-
-**What happened:** `make splash` drew a new `iso/theme/splash.png`. The Makefile knows that the ISO and the disk depend on that file, so `make iso disk` rebuilt both. (If `make splash` says `No module named 'PIL'`, install `python3-pil`.)
-
-### Step 8: Boot it in virt-manager, as an installed machine
-
-**Do:**
-
-```
-make vm-disk
-```
-
-**You should see:** `OK: VM 'mehmet-linux-disk' created and started from the installed disk.` Open virt-manager: the VM `mehmet-linux-disk` shows the splash, then Mehmet Linux.
-
-**What happened:** [`scripts/vm.sh`](../scripts/vm.sh) created a VM with one writable virtio hard disk (`build/mehmet-disk.img`), no CD drive and no ISO, like a PC with an installed OS. `reboot` and `poweroff` work as in lesson 3. To remove the VM (the disk file stays):
-
-```
-./scripts/vm.sh delete-disk
-```
-
-**If it goes wrong:** after you rebuild the disk with `make disk`, restart the VM to use the new file.
-
-### Step 9: Make a live USB stick (real hardware)
-
-The ISO from lesson 3 is a **hybrid image**: written byte for byte onto a USB stick, it boots as a live USB.
+The ISO is a **hybrid image**: written byte for byte onto a USB stick, it boots as a live USB, and from there `install sda` installs onto a real disk. (Only try that on a computer whose disk you really want to erase.)
 
 **Do:**
 
@@ -295,25 +359,18 @@ The ISO from lesson 3 is a **hybrid image**: written byte for byte onto a USB st
 make usb
 ```
 
-It prints the steps; it never writes to a device itself. With the mouse:
+It prints the steps and never writes to a device itself. With the mouse:
 
 1. Plug in a USB stick. **Everything on it will be erased.**
-2. Open the app **Disks** (gnome-disk-utility).
-3. Select the USB stick on the left. Check the name and size carefully: it must be the stick, not your computer's disk.
-4. Click the **⋮** menu (top right) → **Restore Disk Image…**
-5. Choose `build/mehmet-linux.iso` → **Start Restoring…** → confirm.
+2. Open the app **Disks**.
+3. Select the USB stick on the left. Check name and size: it must be the stick, not your computer's disk.
+4. **⋮** menu → **Restore Disk Image…** → choose `build/mehmet-linux.iso` → **Start Restoring…**
 
-Or in a terminal, where `/dev/sdX` is your stick (find it with `lsblk`; a wrong letter can erase your main disk):
+Then restart the PC, open its boot menu (often F12, F11 or Esc) and choose the stick.
 
-```
-sudo dd if=build/mehmet-linux.iso of=/dev/sdX bs=4M status=progress conv=fsync
-```
+**If it goes wrong:** our image boots only with **Legacy / CSM (BIOS)** firmware. Many PCs from 2020 on are UEFI-only, or have CSM switched off. UEFI support is a planned lesson.
 
-Then restart the PC, open its boot menu (often F12, F11 or Esc while it starts) and choose the USB stick.
-
-**If it goes wrong:** the stick is not listed, or the PC says "no bootable device" → our image boots only with **Legacy / CSM (BIOS)** firmware. Many PCs from 2020 onwards are UEFI-only, or have CSM switched off in the firmware settings. UEFI support is a planned lesson.
-
-### Step 10: Test it
+### Step 12: Test it
 
 **Do:**
 
@@ -321,54 +378,56 @@ Then restart the PC, open its boot menu (often F12, F11 or Esc while it starts) 
 make test
 ```
 
-**You should see:** six `PASS` lines. The last one boots `build/mehmet-disk.img` as the only disk.
+**You should see**, at the end:
+
+```
+PASS: installed from the live ISO onto an empty disk
+PASS: disk boots without the ISO, / is ext4 on /dev/vda1
+PASS: files survive a reboot (boot #2, /root/test.txt kept)
+```
+
+…and one more line: `PASS: with the ISO still in, its menu boots the installed disk (boot #3)`.
+
+**What happened:** [`scripts/test-install.sh`](../scripts/test-install.sh) did everything a person would: boot the ISO with an empty disk, type `install vda` on the serial port, power off, boot the disk alone, write a file, reboot, check the file and the boot counter, and finally boot with the ISO still attached.
 
 ---
 
-## One honest limitation
-
-After boot, the system still runs **from RAM** (the initramfs), exactly like a live USB. GRUB *reads* the kernel and initramfs from the ext4 partition, but the kernel itself cannot read the disk yet: our tiny kernel has no disk drivers (`CONFIG_BLOCK`, `VIRTIO_BLK`, `EXT4_FS`). Real distributions do one more step: the initramfs finds the root partition, **mounts** it and switches to it (`switch_root`). Then changes are saved on the disk. That is a future lesson.
-
 ## Checkpoint
 
-<details><summary>1. Why does the partition start at sector 2048 instead of sector 1?</summary>
+<details><summary>1. Why does the partition start at sector 2048?</summary>
 
-The gap before it (1 MiB) holds GRUB's core.img, which is too big for the 440 bytes of the MBR. It also keeps partitions aligned to 1 MiB, which is faster on SSDs.
+The 1 MiB gap before it holds GRUB's core.img, which is too big for the 440 bytes of the MBR. It also aligns partitions to 1 MiB, which is faster on SSDs.
 </details>
 
-<details><summary>2. Why does the script copy only 440 bytes of boot.img to sector 0?</summary>
+<details><summary>2. The installer writes the MBR as one 512-byte block. What is in it?</summary>
 
-Bytes 440–511 of sector 0 hold the disk signature, the partition table and `55 AA`. Copying all 512 bytes would wipe the partition table.
+Bytes 0–439: GRUB's boot.img code. 440–443: a random disk ID. 446–461: partition entry 1. 462–509: three empty entries. 510–511: `55 AA`.
 </details>
 
-<details><summary>3. How does GRUB's core.img find the right partition?</summary>
+<details><summary>3. Why is no initramfs needed for the installed system?</summary>
 
-With `search --label MEHMET`: it looks at every partition for an ext4 filesystem with that label, then sets `prefix` to its `/boot/grub`.
+The kernel has the virtio, SATA, MBR and ext4 drivers built in (`=y`), so it can mount `/` by itself. Ubuntu's kernel has them as modules (`=m`), which live *on* the disk, so it needs an initramfs to load them first.
 </details>
 
-<details><summary>4. What would happen without <code>set gfxpayload=text</code>?</summary>
+<details><summary>4. Why <code>root=PARTUUID=…</code> instead of <code>root=/dev/vda1</code>?</summary>
 
-The screen would stay in graphics mode when Linux starts. Our kernel only has a text-mode console driver, so nothing would be visible (output still goes to the serial port).
+The name depends on the hardware: the same disk is `vda` with virtio, `sda` with SATA, `nvme0n1` on NVMe. The PARTUUID is stored in the MBR itself, so it always points to the right partition.
 </details>
 
-<details><summary>5. Is this system "installed" in the full sense?</summary>
+<details><summary>5. How does <code>/init</code> know whether it runs live or installed?</summary>
 
-Partly. The disk, partition table, filesystem and bootloader are real. But Linux runs from RAM and never mounts the partition as `/`, so nothing is saved between boots.
+`statfs("/")` returns the filesystem type: ext4 (`0xEF53`) means the disk; the initramfs is a RAM filesystem.
+</details>
+
+<details><summary>6. Why does <code>init</code> remount <code>/</code> read-only before powering off?</summary>
+
+So every pending write reaches the disk and ext4 is marked clean. Otherwise the next boot would have to replay the journal to repair it.
 </details>
 
 ## Exercises
 
-1. Change `SIZE_MB` in `make-disk.sh` to 128. Rebuild and check with `sfdisk -l build/mehmet-disk.img`.
-2. Break the label on a copy of the disk and boot it:
-   ```
-   cp build/mehmet-disk.img build/bad.img
-   ```
-   ```
-   e2label "build/bad.img?offset=1048576" OTHER
-   ```
-   ```
-   qemu-system-x86_64 -m 256M -drive file=build/bad.img,format=raw,if=virtio
-   ```
+1. Make the disk bigger: change `HDD_MB` in the Makefile to 1024, run `make hdd-erase install-run`, install, and check with `df`.
+2. Break the label: in `scripts/make-install-files.sh`, change `LABEL=MEHMET` to `LABEL=OTHER` only in the `mke2fs` line, rebuild, reinstall and boot the disk.
    <details><summary>What you will see, and why</summary>
 
    ```
@@ -377,10 +436,10 @@ Partly. The disk, partition table, filesystem and bootloader are real. But Linux
    Entering rescue mode...
    grub rescue>
    ```
-   boot.img and core.img ran fine, but `search --label MEHMET` found nothing, so core.img cannot read `/boot/grub` and stops in **rescue mode**. This is the most common real-world GRUB failure (for example after a partition was changed). Type `ls` at the `grub rescue>` prompt to list the disks and partitions GRUB can see.
+   boot.img and core.img ran fine, but `search --label MEHMET` found nothing, so GRUB cannot read `/boot/grub` and stops in **rescue mode**. This is the most common real-world GRUB failure (for example after a partition was changed). Type `ls` at the `grub rescue>` prompt to see the disks GRUB can find.
    </details>
-3. Change `set timeout=5` in `iso/grub.cfg` to `-1`. What happens? (GRUB waits forever.)
-4. In `theme.txt`, change `selected_item_color` and move the menu with `top`.
-5. Comment out the `dd` line that writes `core.img`. What does the BIOS screen show?
+3. Remove `rw` from the menu entry in `iso/grub-installed.cfg`, rebuild, reinstall. What does `echo hi > /root/x` say now? Why?
+4. Remove `CONFIG_VIRTIO_BLK=y`, rebuild the kernel and the ISO, reinstall and boot the disk with the verbose entry. Read the last lines: `VFS: Unable to mount root fs`. Which step of the boot chain failed?
+5. Add a shell command `rm FILE` to `init.c` (system call `unlink()`).
 
 **Next:** Lesson 5: BusyBox, a real shell and 300 Unix commands (planned).
