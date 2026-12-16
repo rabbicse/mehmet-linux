@@ -1,0 +1,6 @@
+# Generated outputs: rebuild with `make`
+/build/
+# Downloaded upstream sources: fetch with `make kernel-source`
+/sources/
+*.o
+*.swp
