@@ -1,0 +1,161 @@
+# Mehmet Linux
+
+**Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
+
+Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`) and package everything into a bootable ISO. Later stages cover device drivers, ARM64 and running on real hardware.
+
+Everything runs in the **QEMU** emulator, so your computer's own bootloader is never touched.
+
+```
+make help      # list every command
+make test      # build and boot every lesson automatically: PASS / FAIL
+```
+
+---
+
+## 1. The big picture: what happens when a computer starts
+
+```mermaid
+flowchart LR
+    A["⚡ Power on"] --> B["CPU reset<br/>16-bit real mode<br/>runs firmware ROM"]
+    B --> C["BIOS / UEFI<br/>tests hardware (POST)<br/>finds a boot disk"]
+    C --> D["Boot sector<br/>512 bytes at 0x7C00"]
+    D --> E["Bootloader<br/>16 → 32 → 64-bit<br/>loads kernel + initramfs"]
+    E --> F["Linux kernel<br/>memory, CPU, drivers,<br/>filesystems"]
+    F --> G["/init (PID 1)<br/>first user program"]
+    G --> H["Shell, services,<br/>applications"]
+
+    style D fill:#fde68a,stroke:#92400e
+    style E fill:#fde68a,stroke:#92400e
+    style F fill:#bfdbfe,stroke:#1e40af
+    style G fill:#bbf7d0,stroke:#166534
+```
+
+Every box is a lesson in this repo. **Yellow** = code we write in assembly, **blue** = the Linux kernel we configure and compile, **green** = our userspace program in C.
+
+## 2. CPU modes: why we climb 16 → 32 → 64-bit
+
+An x86-64 CPU always wakes up pretending to be a 1978 Intel 8086. Each step up unlocks more memory and more protection. The hardware does not allow skipping a step.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Real: 16-bit Real Mode<br/>1 MiB memory<br/>BIOS services work
+    Prot: 32-bit Protected Mode<br/>4 GiB memory<br/>segments via GDT
+    Long: 64-bit Long Mode<br/>256 TiB virtual memory<br/>paging required
+    [*] --> Real: power on
+    Real --> Prot: enable A20<br/>load GDT<br/>set CR0.PE
+    Prot --> Long: build page tables<br/>set CR4.PAE, EFER.LME<br/>set CR0.PG
+```
+
+Lesson 2 performs exactly these steps. GRUB and Linux do the same.
+
+## 3. Memory map during boot (first 1 MiB)
+
+```
+ Address          What lives there
+ 0x00000000  ┌──────────────────────────────┐
+             │ Interrupt vector table, BIOS │
+ 0x00001000  ├──────────────────────────────┤
+             │ Page tables (lesson 2)       │  PML4 / PDPT / PD
+ 0x00004000  ├──────────────────────────────┤
+             │ free                          │
+ 0x00007C00  ├──────────────────────────────┤
+             │ Boot sector, stage 1 (512 B) │  ← BIOS jumps here
+ 0x00007E00  ├──────────────────────────────┤
+             │ Stage 2 (4 KiB)              │
+             ├──────────────────────────────┤
+             │ free … stack grows down ↓    │
+ 0x00090000  ├──────────────────────────────┤  ← stack top in stage 2
+             │ BIOS data                    │
+ 0x000B8000  ├──────────────────────────────┤
+             │ VGA text screen 80×25        │  write here = text on screen
+ 0x000C0000  ├──────────────────────────────┤
+             │ Video BIOS, BIOS ROM         │
+ 0x00100000  └──────────────────────────────┘  1 MiB: Linux kernel loads above
+```
+
+## 4. Lessons
+
+| # | Lesson | You build | You learn | Run it | Status |
+|---|--------|-----------|-----------|--------|--------|
+| 0 | [Setup](docs/00-setup.md) | Tools installed | Host vs. emulator | `make help` | ✅ |
+| 1 | [Boot sector](docs/01-boot-sector.md) | 512-byte program | BIOS, real mode, I/O ports | `make lesson1` | ✅ |
+| 2 | [Own bootloader → 64-bit](docs/02-bootloader-64bit.md) | Two-stage loader | Disk reads, GDT, paging, long mode | `make lesson2` | ✅ |
+| 3 | [Linux kernel + init](docs/03-linux-kernel.md) | Kernel, `/init`, ISO | Kconfig, initramfs, PID 1, GRUB | `make lesson3` | ✅ |
+| 4 | BusyBox userspace | Shell + tools | Root filesystem, `/etc`, mounts | — | next |
+| 5 | Kernel driver | Character device | Modules, `/dev`, ioctl | — | planned |
+| 6 | ARM64 | Cross-compiled system | Toolchains, other CPUs | — | planned |
+| 7 | Device Tree | `.dts` for a board | Describing hardware | — | planned |
+| 8 | Board bring-up | Boot on real hardware | Firmware, memory maps, UART | — | planned |
+| 9 | Mehmet Linux 1.0 | A distribution | Packaging, init system, updates | — | planned |
+
+## 5. Quick start
+
+On Ubuntu 26.04, from this folder:
+
+```
+sudo apt install -y build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev curl
+```
+
+```
+make test
+```
+
+Expected:
+
+```
+PASS: "Hello from Mehmet Linux!"
+PASS: "CPU is now in 64-bit long mode"
+SKIP: lesson 3 (run 'make iso' first)
+```
+
+Then build Linux. This downloads ~150 MB once and compiles for a few minutes:
+
+```
+make iso
+```
+
+```
+make lesson3
+```
+
+## 6. Project design
+
+See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the repository layout, build pipeline and design rules.
+
+```mermaid
+flowchart TB
+    subgraph SRC["Source (in git)"]
+        BL["bootloader/<br/>assembly"]
+        KC["kernel/mehmet.config<br/>our kernel options"]
+        APP["applications/init/<br/>C program"]
+        RL["rootfs/initramfs.list<br/>file list"]
+        GC["iso/grub.cfg<br/>boot menu"]
+    end
+    subgraph EXT["Downloaded (not in git)"]
+        LS["sources/linux-7.3.9"]
+    end
+    subgraph OUT["build/ (generated, not in git)"]
+        IMG["lesson1.img<br/>lesson2.img"]
+        BZ["kernel/…/bzImage"]
+        INIT["init"]
+        RD["initramfs.cpio.gz"]
+        ISO["mehmet-linux.iso"]
+    end
+    BL -- nasm --> IMG
+    LS -- "make tinyconfig" --> BZ
+    KC -- "merge_config.sh" --> BZ
+    APP -- "gcc -static" --> INIT
+    INIT --> RD
+    RL -- gen_init_cpio --> RD
+    BZ --> ISO
+    RD --> ISO
+    GC -- grub-mkrescue --> ISO
+    IMG --> Q(["QEMU"])
+    ISO --> Q
+```
+
+## License
+
+Educational material. Code: MIT. The Linux kernel and GRUB are downloaded separately and keep their own GPL licenses.
