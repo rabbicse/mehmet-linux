@@ -18,10 +18,14 @@ L2      := $(BUILD)/lesson2.img
 INIT    := $(BUILD)/init
 INITRD  := $(BUILD)/initramfs.cpio.gz
 ISO     := $(BUILD)/mehmet-linux.iso
+VMX     := $(BUILD)/vmware/mehmet-linux.vmx
+
+# Use KVM (hardware virtualisation, fast) if possible, else emulate (TCG)
+ACCEL   := -accel kvm -accel tcg
 
 .PHONY: help all lesson1 lesson2 lesson2-term \
         kernel-source kernel-config kernel initramfs iso \
-        lesson3 lesson3-term lesson3-direct test disasm clean kernel-clean
+        lesson3 lesson3-term lesson3-direct vmware test disasm clean kernel-clean
 
 help:
 	@echo "Mehmet Linux - make targets"
@@ -36,6 +40,7 @@ help:
 	@echo "           make iso              GRUB + kernel + initramfs -> ISO"
 	@echo "           make lesson3          boot the ISO in a QEMU window"
 	@echo "           make lesson3-term     boot the ISO inside the terminal"
+	@echo "           make vmware           create a VMware VM for the ISO"
 	@echo ""
 	@echo " Checks    make test             boot every lesson headless, PASS/FAIL"
 	@echo "           make disasm           machine code of the boot sector"
@@ -120,15 +125,26 @@ $(BZIMAGE):
 iso: $(ISO)
 
 lesson3: $(ISO)
-	$(QEMU) -m 256M -cdrom $(ISO) -serial stdio
+	$(QEMU) $(ACCEL) -m 256M -cdrom $(ISO) -serial stdio
 
 lesson3-term: $(ISO)
-	$(QEMU) -m 256M -cdrom $(ISO) -nographic
+	$(QEMU) $(ACCEL) -m 256M -cdrom $(ISO) -nographic
 
 # boot kernel directly, skipping GRUB (QEMU acts as the bootloader)
 lesson3-direct: $(BZIMAGE) $(INITRD)
 	$(QEMU) -m 256M -kernel $(BZIMAGE) -initrd $(INITRD) \
 	    -append "console=ttyS0" -nographic
+
+# VMware VM: BIOS firmware (our ISO has no UEFI loader), CD = our ISO,
+# serial port -> build/vmware/serial.log. Open the .vmx file in VMware.
+$(VMX): $(ISO)
+	mkdir -p $(BUILD)/vmware
+	sed -e 's#@ISO@#$(CURDIR)/$(ISO)#' -e 's#@LOG@#$(CURDIR)/$(BUILD)/vmware/serial.log#' \
+	    iso/mehmet-linux.vmx.in > $@
+	@echo "OK: VMware VM -> $(CURDIR)/$@"
+
+vmware: $(VMX)
+	vmplayer $(VMX) &
 
 # ---------------------------------------------------------------- Checks
 test: all

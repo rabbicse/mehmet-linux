@@ -136,7 +136,15 @@ make lesson3-direct
 ```
 (skip GRUB: QEMU loads the kernel itself, the fastest way to test kernel changes)
 
-### 7. Verify automatically
+### 7. Run the ISO in other virtual machines
+
+The ISO file is **`build/mehmet-linux.iso`**. It boots with **BIOS (legacy) firmware only**, not UEFI.
+
+- **QEMU by hand:** `qemu-system-x86_64 -accel kvm -m 256M -cdrom build/mehmet-linux.iso`
+- **VMware Workstation / Player:** `make vmware` creates `build/vmware/mehmet-linux.vmx`, a ready VM with BIOS firmware and the ISO inserted, and opens it. Or open that file from VMware's *File → Open*. Boot output also goes to `build/vmware/serial.log`.
+- **VirtualBox / others:** new VM, type *Linux / Other Linux (64-bit)*, 256 MB RAM, no disk, ISO as optical drive, **EFI disabled**.
+
+### 8. Verify automatically
 
 ```
 make test
