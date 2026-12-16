@@ -10,7 +10,8 @@ fifo=$tmp/serial-in
 mkfifo "$fifo"
 : > "$log"
 
-timeout 40 qemu-system-x86_64 -m 256M -cdrom "$iso" \
+timeout 40 qemu-system-x86_64 -m 256M \
+    -drive file="$iso",format=raw,if=virtio,readonly=on \
     -display none -serial stdio -no-reboot < "$fifo" > "$log" 2>&1 &
 qemu=$!
 exec 3> "$fifo"                      # keep the serial input open

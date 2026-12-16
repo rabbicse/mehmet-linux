@@ -24,6 +24,10 @@ VMX     := $(BUILD)/vmware/mehmet-linux.vmx
 # Use KVM (hardware virtualisation, fast) if possible, else emulate (TCG)
 ACCEL   := -accel kvm -accel tcg
 
+# The ISO is a *hybrid* image: it boots as a CD, a USB stick or a disk.
+# CD drives are legacy, so we attach it as a modern virtio disk.
+DISK    = -drive file=$(ISO),format=raw,if=virtio,readonly=on
+
 .PHONY: help all lesson1 lesson2 lesson2-term \
         kernel-source kernel-config kernel initramfs iso \
         lesson3 lesson3-term lesson3-direct vm vm-open vm-delete vmware test disasm clean kernel-clean
@@ -38,9 +42,9 @@ help:
 	@echo "           make kernel-config    tinyconfig + kernel/mehmet.config"
 	@echo "           make kernel           compile the kernel (bzImage)"
 	@echo "           make initramfs        compile /init, pack initramfs"
-	@echo "           make iso              GRUB + kernel + initramfs -> ISO"
-	@echo "           make lesson3          boot the ISO in a QEMU window"
-	@echo "           make lesson3-term     boot the ISO inside the terminal"
+	@echo "           make iso              GRUB + kernel + initramfs -> bootable image"
+	@echo "           make lesson3          boot the image (as a disk) in a QEMU window"
+	@echo "           make lesson3-term     same, inside the terminal"
 	@echo "           make vm               create + start the virt-manager VM"
 	@echo "           make vm-open          open the VM's screen in virt-manager"
 	@echo "           make vm-delete        delete the VM (keeps the ISO)"
@@ -135,10 +139,10 @@ $(BZIMAGE):
 iso: $(ISO)
 
 lesson3: $(ISO)
-	$(QEMU) $(ACCEL) -m 256M -cdrom $(ISO) -serial stdio
+	$(QEMU) $(ACCEL) -m 256M $(DISK) -serial stdio
 
 lesson3-term: $(ISO)
-	$(QEMU) $(ACCEL) -m 256M -cdrom $(ISO) -nographic
+	$(QEMU) $(ACCEL) -m 256M $(DISK) -nographic
 
 # boot kernel directly, skipping GRUB (QEMU acts as the bootloader)
 lesson3-direct: $(BZIMAGE) $(INITRD)
@@ -171,7 +175,8 @@ test: all
 	./scripts/test-boot.sh "-drive format=raw,file=$(L1)" "Hello from Mehmet Linux!"
 	./scripts/test-boot.sh "-drive format=raw,file=$(L2)" "CPU is now in 64-bit long mode"
 	@if [ -f $(ISO) ]; then \
-	  ./scripts/test-boot.sh "-m 256M -cdrom $(ISO)" "Hello, World!" 15 && \
+	  ./scripts/test-boot.sh "-m 256M $(DISK)" "Hello, World!" 15 && \
+	  ./scripts/test-boot.sh "-m 256M -device qemu-xhci -drive id=u,file=$(ISO),format=raw,if=none,readonly=on -device usb-storage,drive=u" "Hello, World!" 15 && \
 	  ./scripts/test-poweroff.sh $(ISO); \
 	else echo "SKIP: lesson 3 (run 'make iso' first)"; fi
 

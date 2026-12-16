@@ -136,9 +136,28 @@ make lesson3-direct
 ```
 (skip GRUB: QEMU loads the kernel itself, the fastest way to test kernel changes)
 
-### 7. Run the ISO in other virtual machines
+### 7. Run the image in other virtual machines
 
-The ISO file is **`build/mehmet-linux.iso`**. It boots with **BIOS (legacy) firmware only**, not UEFI.
+The image is **`build/mehmet-linux.iso`**. It boots with **BIOS (legacy) firmware only**, not UEFI yet.
+
+#### "ISO" does not mean CD
+
+CDs and DVDs are obsolete, but the ISO *file format* is still how almost every Linux distribution ships. `grub-mkrescue` makes a **hybrid image**: the same file holds two boot structures, so firmware can boot it as either device type:
+
+```
+ mehmet-linux.iso (7.5 MB)
+ ┌───────────────┬──────────────────────────────────────────────────┐
+ │ sector 0: MBR │ ISO-9660 filesystem: /boot/vmlinuz,              │
+ │ partition     │ /boot/initramfs.cpio.gz, /boot/grub/...          │
+ │ table + GRUB  │ + El Torito boot record (used when it is a CD)   │
+ │ boot code     │                                                  │
+ └───────────────┴──────────────────────────────────────────────────┘
+   ↑ used when it is a disk / USB stick   ↑ used when it is a CD
+```
+
+`make test` boots it as a **virtio disk** and as a **USB stick**, and `fdisk -l build/mehmet-linux.iso` shows its partition table. `make lesson3` and `make vm` attach it as a read-only virtio disk, the modern virtual disk type, so no CD drive is involved.
+
+**Real hardware:** the same file can be written to a USB stick (e.g. with GNOME *Disks → Restore Disk Image*). It erases the stick completely. The PC must boot in **legacy BIOS / CSM** mode, because UEFI support comes in a later lesson.
 
 - **QEMU by hand:** `qemu-system-x86_64 -accel kvm -m 256M -cdrom build/mehmet-linux.iso`
 - **virt-manager (GUI, uses KVM):** install once with `sudo apt install -y virt-manager libvirt-daemon-system` and `sudo usermod -aG libvirt $USER`, then log out and back in. Then:
