@@ -7,10 +7,11 @@
  *
  * What this init does:
  *   1. mounts /proc, /sys, /dev          (kernel information as files)
- *   2. opens the screen and serial consoles
- *   3. starts /bin/hello as a NEW process (fork + execve)
- *   4. runs a tiny shell: help, hello, info, reboot, poweroff
- *   5. reacts to Ctrl+Alt+Del and to the ACPI power button
+ *   2. opens the screen and serial consoles, sets the hostname
+ *   3. shows full system information     (like `neofetch`)
+ *   4. starts /bin/hello as a NEW process (fork + execve)
+ *   5. runs a tiny shell: help, info, hello, dmesg, clear, reboot, poweroff
+ *   6. reacts to Ctrl+Alt+Del and to the ACPI power button
  *
  * Shutdown and reboot are NOT automatic in Linux: a program must ask the
  * kernel with the reboot() system call. On a normal distribution systemd
@@ -24,12 +25,15 @@
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/klog.h>
 #include <sys/mount.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
+#include <sys/sysinfo.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
 
@@ -67,6 +71,64 @@ static void open_consoles(void)
     }
     if (n_consoles == 0)          /* fallback: whatever /dev/console is */
         consoles[n_consoles++] = STDOUT_FILENO;
+}
+
+/* ANSI escape codes: the screen driver (and serial terminals) understand
+ * these byte sequences as commands instead of text. */
+#define CLEAR   "\033[2J\033[H"   /* erase screen, cursor to top-left */
+#define BOLD    "\033[1m"
+#define CYAN    "\033[36m"
+#define YELLOW  "\033[33m"
+#define GREEN   "\033[32m"
+#define RESET   "\033[0m"
+
+/* ------------------------------------------------------------------ */
+/* Small file helpers                                                  */
+/* ------------------------------------------------------------------ */
+
+/* Read a whole small file into buf. Returns 0 on success. */
+static int read_file(const char *path, char *buf, size_t size)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    ssize_t n = read(fd, buf, size - 1);
+    close(fd);
+    if (n < 0)
+        return -1;
+    buf[n] = '\0';
+    while (n > 0 && buf[n - 1] == '\n')
+        buf[--n] = '\0';
+    return 0;
+}
+
+/* Find "KEY=value" (value optionally in quotes) in a file like
+ * /etc/os-release and copy value into out. */
+static void read_key(const char *path, const char *key, char *out, size_t size)
+{
+    char line[256];
+    size_t klen = strlen(key);
+    snprintf(out, size, "?");
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, key, klen) || line[klen] != '=')
+            continue;
+        char *v = line + klen + 1;
+        v[strcspn(v, "\n")] = '\0';
+        if (*v == '"') {
+            v++;
+            v[strcspn(v, "\"")] = '\0';
+        }
+        size_t len = strlen(v);
+        if (len >= size)
+            len = size - 1;
+        memcpy(out, v, len);
+        out[len] = '\0';
+        break;
+    }
+    fclose(f);
 }
 
 /* ------------------------------------------------------------------ */
@@ -114,33 +176,127 @@ static void run_program(const char *path)
 }
 
 /* ------------------------------------------------------------------ */
-/* System information from the kernel's virtual files                  */
+/* System information: everything comes from the kernel                */
 /* ------------------------------------------------------------------ */
-static void show_file(const char *path, const char *match)
+#define INFO_LINES 18
+static char info[INFO_LINES][128];
+static int n_info;
+
+static void add_info(const char *label, const char *fmt, ...)
 {
-    char line[256];
-    FILE *f = fopen(path, "r");
-    if (!f) {
-        say("  (could not open %s)\n", path);
-        return;
-    }
-    while (fgets(line, sizeof line, f))
-        if (!match || strstr(line, match))
-            say("  %s", line);
-    fclose(f);
+    char value[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(value, sizeof value, fmt, ap);
+    va_end(ap);
+    if (n_info < INFO_LINES)    /* 58 columns of value: fits 80x25 VGA */
+        snprintf(info[n_info++], sizeof info[0],
+                 YELLOW "%-10s" RESET " %.47s", label, value);
 }
 
 static void show_info(void)
 {
+    static const char *logo[] = {
+        CYAN BOLD " __  __        " RESET,
+        CYAN BOLD "|  \\/  |       " RESET,
+        CYAN BOLD "| \\  / |       " RESET,
+        CYAN BOLD "| |\\/| |       " RESET,
+        CYAN BOLD "| |  | |       " RESET,
+        CYAN BOLD "|_|  |_| LINUX " RESET,
+    };
+    const int n_logo = sizeof logo / sizeof logo[0];
+
     struct utsname u;
-    uname(&u);                    /* a system call: "kernel, who are you?" */
-    say("Kernel: %s %s on %s\n", u.sysname, u.release, u.machine);
-    say("CPU:\n");
-    show_file("/proc/cpuinfo", "model name");
-    say("Memory:\n");
-    show_file("/proc/meminfo", "MemTotal");
-    say("Kernel command line (from GRUB):\n");
-    show_file("/proc/cmdline", NULL);
+    struct sysinfo si;
+    char os[96], host[65], ver[512], cmdline[256];
+    char cpu[96] = "?", compiler[96] = "?", mounts[128] = "";
+
+    uname(&u);                    /* system call: kernel name + version */
+    sysinfo(&si);                 /* system call: uptime, RAM, processes */
+    read_key("/etc/os-release", "PRETTY_NAME", os, sizeof os);
+    gethostname(host, sizeof host);
+    if (read_file("/proc/cmdline", cmdline, sizeof cmdline) < 0)
+        snprintf(cmdline, sizeof cmdline, "?");
+
+    /* /proc/version: "Linux version 7.3.9-mehmet (mehmet@mehmet-linux)
+     *                 (gcc (Ubuntu ...) 15.x, GNU ld ...) #3 ..." */
+    if (read_file("/proc/version", ver, sizeof ver) == 0) {
+        char *g = strstr(ver, "(gcc");
+        if (g) {
+            snprintf(compiler, sizeof compiler, "%s", g + 1);
+            compiler[strcspn(compiler, ",")] = '\0';
+        }
+    }
+
+    /* first "model name" line of /proc/cpuinfo */
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (f) {
+        char line[256];
+        while (fgets(line, sizeof line, f))
+            if (!strncmp(line, "model name", 10)) {
+                char *v = strchr(line, ':');
+                if (v) {
+                    snprintf(cpu, sizeof cpu, "%s", v + 2);
+                    cpu[strcspn(cpu, "\n")] = '\0';
+                }
+                break;
+            }
+        fclose(f);
+    }
+
+    /* mounted filesystems: 2nd word of each /proc/mounts line */
+    f = fopen("/proc/mounts", "r");
+    if (f) {
+        char dev[64], dir[64];
+        while (fscanf(f, "%63s %63s %*[^\n]", dev, dir) == 2) {
+            size_t used = strlen(mounts);
+            snprintf(mounts + used, sizeof mounts - used, "%s%s",
+                     used ? " " : "", dir);
+        }
+        fclose(f);
+    }
+
+    unsigned long mb = 1024 * 1024 / si.mem_unit;
+    n_info = 0;
+    snprintf(info[n_info++], sizeof info[0],
+             BOLD GREEN "root" RESET "@" BOLD GREEN "%s" RESET, host);
+    snprintf(info[n_info++], sizeof info[0], "-----------------");
+    add_info("OS",        "%s", os);
+    add_info("Arch",      "%s", u.machine);
+    add_info("Kernel",    "%s %s", u.sysname, u.release);
+    add_info("Build",     "%s", u.version);
+    add_info("Compiler",  "%s", compiler);
+    add_info("Init",      "/init, PID %d (our own C program)", getpid());
+    add_info("Shell",     "mehmet# (built into /init)");
+    add_info("Uptime",    "%ld min %ld s", si.uptime / 60, si.uptime % 60);
+    add_info("CPU",       "%s (x%ld)", cpu, sysconf(_SC_NPROCESSORS_ONLN));
+    add_info("Memory",    "%lu MiB used / %lu MiB",
+             (si.totalram - si.freeram) / mb, si.totalram / mb);
+    add_info("Processes", "%d", si.procs);
+    add_info("Mounts",    "%s", mounts);
+    add_info("Boot args", "%s", cmdline);
+
+    /* print logo and info side by side */
+    int rows = n_info > n_logo ? n_info : n_logo;
+    for (int i = 0; i < rows; i++)
+        say("%s  %s\n", i < n_logo ? logo[i] : "               ",
+            i < n_info ? info[i] : "");
+    say("\n");
+}
+
+/* The kernel's own message log (what `dmesg` shows on Ubuntu). */
+static void show_dmesg(void)
+{
+    int size = klogctl(10, NULL, 0);          /* SYSLOG_ACTION_SIZE_BUFFER */
+    if (size <= 0)
+        size = 64 * 1024;
+    char *buf = malloc(size);
+    if (!buf)
+        return;
+    int n = klogctl(3, buf, size);            /* SYSLOG_ACTION_READ_ALL */
+    for (int i = 0; n > 0 && i < n_consoles; i++)
+        if (write(consoles[i], buf, n) < 0) { }
+    free(buf);
 }
 
 /* ------------------------------------------------------------------ */
@@ -171,10 +327,8 @@ static int open_power_button(void)
         if (fd < 0)
             continue;
         if (ioctl(fd, EVIOCGNAME(sizeof name), name) >= 0 &&
-            strstr(name, "Power Button")) {
-            say("[init] power button: %s (%s)\n", path, name);
+            strstr(name, "Power Button"))
             return fd;
-        }
         close(fd);
     }
     return -1;
@@ -186,10 +340,12 @@ static int open_power_button(void)
 static void help(void)
 {
     say("Commands:\n"
+        "  info      full system and kernel information\n"
         "  hello     run /bin/hello as a new process\n"
-        "  info      kernel, CPU and memory information\n"
+        "  dmesg     the kernel's message log\n"
+        "  clear     clear the screen\n"
         "  reboot    restart the machine\n"
-        "  poweroff  switch the machine off (needs ACPI)\n"
+        "  poweroff  switch the machine off\n"
         "  help      this list\n"
         "Also: Ctrl+Alt+Del reboots, the VM's power button powers off.\n");
 }
@@ -205,11 +361,18 @@ static void run_command(char *line)
 
     if (*line == '\0')                     return;
     else if (!strcmp(line, "help"))        help();
-    else if (!strcmp(line, "hello"))       run_program("/bin/hello");
     else if (!strcmp(line, "info"))        show_info();
+    else if (!strcmp(line, "hello"))       run_program("/bin/hello");
+    else if (!strcmp(line, "dmesg"))       show_dmesg();
+    else if (!strcmp(line, "clear"))       say(CLEAR);
     else if (!strcmp(line, "reboot"))      power(RB_AUTOBOOT);
     else if (!strcmp(line, "poweroff"))    power(RB_POWER_OFF);
     else say("unknown command: %s (type help)\n", line);
+}
+
+static void prompt(void)
+{
+    say(BOLD GREEN "mehmet" RESET "# ");
 }
 
 int main(void)
@@ -222,31 +385,38 @@ int main(void)
     mount("sysfs", "/sys", "sysfs", 0, NULL);
     mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
 
-    /* 2. consoles (devtmpfs now provides /dev/tty0 and /dev/ttyS0) */
+    /* 2. consoles and identity */
     open_consoles();
+    char host[65];
+    if (read_file("/etc/hostname", host, sizeof host) == 0)
+        if (sethostname(host, strlen(host)) < 0) { }   /* system call */
 
-    say("\n");
-    say("==============================================\n");
-    say("   Welcome to Mehmet Linux!                   \n");
-    say("==============================================\n");
-    say("I am /init, process ID %d.\n", getpid());
+    /* With "quiet" on the command line, also stop late kernel messages
+     * (new devices etc.) from scribbling over our shell. They are still
+     * recorded: type `dmesg`. */
+    char cmdline[256];
+    if (read_file("/proc/cmdline", cmdline, sizeof cmdline) == 0 &&
+        strstr(cmdline, "quiet"))
+        klogctl(8, NULL, 1);      /* SYSLOG_ACTION_CONSOLE_LEVEL = 1 */
+
+    /* 3. welcome + system information */
+    say(CLEAR);
+    say(BOLD "Welcome to Mehmet Linux!" RESET "\n");
     show_info();
 
-    /* 3. our first separate program */
-    say("\n[init] starting /bin/hello ...\n");
+    /* 4. our first separate program */
     run_program("/bin/hello");
 
-    /* 5. Ctrl+Alt+Del and the power button */
+    /* 6. Ctrl+Alt+Del and the power button */
     struct sigaction sa = { 0 };
     sa.sa_handler = on_sigint;    /* no SA_RESTART: poll() wakes up */
     sigaction(SIGINT, &sa, NULL);
     reboot(RB_DISABLE_CAD);
     int button = open_power_button();
 
-    /* 4. the shell loop: wait for input on any console or the button */
-    say("\n");
-    help();
-    say("\nmehmet# ");
+    /* 5. the shell loop: wait for input on any console or the button */
+    say("\nType " BOLD "help" RESET " for commands.\n");
+    prompt();
 
     for (;;) {
         struct pollfd fds[3];
@@ -283,7 +453,7 @@ int main(void)
                 continue;
             line[len] = '\0';
             run_command(line);
-            say("mehmet# ");
+            prompt();
         }
     }
 }

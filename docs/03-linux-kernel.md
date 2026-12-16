@@ -194,14 +194,34 @@ sequenceDiagram
     I->>K: waitpid()  → "exited with status 0"
 ```
 
+## The boot screen: OS identity and system information
+
+The default GRUB entry boots with `quiet`, so the kernel only prints warnings and the screen ends cleanly at the `mehmet#` prompt. The second entry, *verbose*, shows every kernel message. Inside the shell, `dmesg` shows the full kernel log at any time.
+
+Every value on the info screen comes from the kernel:
+
+| Line | Where it comes from |
+|------|---------------------|
+| OS | `/etc/os-release`, the standard identity file of every Linux distribution ([`rootfs/etc/os-release`](../rootfs/etc/os-release)) |
+| root@mehmet-linux | `/etc/hostname` → `sethostname()` system call |
+| Kernel `7.3.9-mehmet` | `uname()` system call. `-mehmet` comes from `CONFIG_LOCALVERSION` |
+| Build, Compiler | `/proc/version`. The `make kernel` target sets `KBUILD_BUILD_USER=mehmet` and `KBUILD_BUILD_HOST=mehmet-linux` |
+| Uptime, Memory, Processes | `sysinfo()` system call |
+| CPU | `/proc/cpuinfo` |
+| Mounts, Boot args | `/proc/mounts`, `/proc/cmdline` |
+
+Colours and `clear` are **ANSI escape codes**: byte sequences such as `ESC [ 2 J` that the screen driver treats as commands instead of text.
+
 ## The mini shell: reboot and power off
 
 After the hello program, `/init` waits for commands on the screen *and* the serial port:
 
 ```
-mehmet# help
-mehmet# hello
-mehmet# info
+mehmet# help       list commands
+mehmet# info       system + kernel information
+mehmet# hello      run /bin/hello
+mehmet# dmesg      kernel message log
+mehmet# clear      clear the screen
 mehmet# reboot
 mehmet# poweroff
 ```
