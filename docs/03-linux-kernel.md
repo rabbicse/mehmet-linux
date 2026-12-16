@@ -141,10 +141,9 @@ make lesson3-direct
 The ISO file is **`build/mehmet-linux.iso`**. It boots with **BIOS (legacy) firmware only**, not UEFI.
 
 - **QEMU by hand:** `qemu-system-x86_64 -accel kvm -m 256M -cdrom build/mehmet-linux.iso`
-- **virt-manager (GUI, uses KVM):** install once with `sudo apt install -y virt-manager libvirt-daemon-system` and `sudo usermod -aG libvirt $USER`, then log out and back in. Create the VM without the wizard:
-  `virt-install --connect qemu:///system --name mehmet-linux --memory 256 --osinfo generic --cdrom $PWD/build/mehmet-linux.iso --disk none --network none --noautoconsole`
-  virt-install ejects the ISO after the first boot, so re-insert it once to keep it:
-  `virsh -c qemu:///system change-media mehmet-linux hda $PWD/build/mehmet-linux.iso --insert --config`
+- **virt-manager (GUI, uses KVM):** install once with `sudo apt install -y virt-manager libvirt-daemon-system` and `sudo usermod -aG libvirt $USER`, then log out and back in. Then:
+  `make vm` creates and starts the VM, `make vm-open` shows its screen, `make vm-delete` removes it.
+  Don't use virt-manager's *New VM* wizard for this ISO: it treats the ISO as an installer and removes it after the first boot, so the next `reboot` or `poweroff` ends in "No bootable device". `make vm` creates the VM in *import* mode, where the CD is a permanent drive.
 - **VMware Workstation / Player:** `make vmware` creates `build/vmware/mehmet-linux.vmx`, a ready VM with BIOS firmware and the ISO inserted, and opens it. Or open that file from VMware's *File → Open*. Boot output also goes to `build/vmware/serial.log`.
 - **VirtualBox / others:** new VM, type *Linux / Other Linux (64-bit)*, 256 MB RAM, no disk, ISO as optical drive, **EFI disabled**.
 

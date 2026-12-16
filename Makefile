@@ -26,7 +26,7 @@ ACCEL   := -accel kvm -accel tcg
 
 .PHONY: help all lesson1 lesson2 lesson2-term \
         kernel-source kernel-config kernel initramfs iso \
-        lesson3 lesson3-term lesson3-direct vmware test disasm clean kernel-clean
+        lesson3 lesson3-term lesson3-direct vm vm-open vm-delete vmware test disasm clean kernel-clean
 
 help:
 	@echo "Mehmet Linux - make targets"
@@ -41,6 +41,9 @@ help:
 	@echo "           make iso              GRUB + kernel + initramfs -> ISO"
 	@echo "           make lesson3          boot the ISO in a QEMU window"
 	@echo "           make lesson3-term     boot the ISO inside the terminal"
+	@echo "           make vm               create + start the virt-manager VM"
+	@echo "           make vm-open          open the VM's screen in virt-manager"
+	@echo "           make vm-delete        delete the VM (keeps the ISO)"
 	@echo "           make vmware           create a VMware VM for the ISO"
 	@echo ""
 	@echo " Checks    make test             boot every lesson headless, PASS/FAIL"
@@ -141,6 +144,16 @@ lesson3-term: $(ISO)
 lesson3-direct: $(BZIMAGE) $(INITRD)
 	$(QEMU) -m 256M -kernel $(BZIMAGE) -initrd $(INITRD) \
 	    -append "console=ttyS0" -nographic
+
+# virt-manager / libvirt VM with the ISO attached permanently
+vm: $(ISO)
+	./scripts/vm.sh create
+
+vm-open:
+	./scripts/vm.sh open
+
+vm-delete:
+	./scripts/vm.sh delete
 
 # VMware VM: BIOS firmware (our ISO has no UEFI loader), CD = our ISO,
 # serial port -> build/vmware/serial.log. Open the .vmx file in VMware.
