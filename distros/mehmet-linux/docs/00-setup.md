@@ -114,8 +114,10 @@ git clone https://github.com/rabbicse/mehmet-linux.git
 ```
 
 ```
-cd mehmet-linux
+cd mehmet-linux/distros/mehmet-linux
 ```
+
+The repository holds two projects in `distros/`. These lessons use `mehmet-linux`. (The other one, [Tiny Linux](../../tiny-linux/README.md), is a guide where you write every file yourself.)
 
 **You should see:** a new folder `mehmet-linux`. Look inside:
 

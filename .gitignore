@@ -1,6 +1,12 @@
-# Generated outputs: rebuild with `make`
-/build/
+# Generated outputs: rebuild with `make` (any distro under distros/)
+build/
 # Downloaded upstream sources: fetch with `make kernel-source`
-/sources/
+sources/
+# kernel source and build, but keep our own option list
+**/linux-kernel-src/*
+!**/linux-kernel-src/my.config
+*.tar.xz
+# Your own work from docs/FROM-SCRATCH.md
+my-linux/
 *.o
 *.swp
