@@ -25,6 +25,32 @@ flowchart LR
     D -->|"next boot"| B
 ```
 
+## How the folders are related
+
+```mermaid
+flowchart LR
+    T["tiny-linux<br/>the guide"] -->|"follow it by hand"| O["mehmet-os<br/>the result"]
+    T -->|"more detail"| M["mehmet-linux<br/>the full project"]
+```
+
+- [tiny-linux](distros/tiny-linux/README.md) is the **guide**.
+- [mehmet-os](distros/mehmet-os) is the **result**: a system built by hand with that guide. So far it has parts 1 to 7.
+- [mehmet-linux](distros/mehmet-linux/README.md) is the **full project**. Its lessons explain the same topics in more detail.
+
+Did a part of the guide, and want to know more? Read the lesson next to it:
+
+| Tiny Linux guide | Topic | Mehmet Linux lesson |
+|---|---|---|
+| [Part 1](distros/tiny-linux/README.md#part-1-tools-and-folders) | Tools | [Lesson 0](distros/mehmet-linux/docs/00-setup.md) |
+| [Part 2](distros/tiny-linux/README.md#part-2-a-program-with-no-operating-system) | Boot sector | [Lesson 1](distros/mehmet-linux/docs/01-boot-sector.md) |
+| not in the guide | Your own 64-bit bootloader | [Lesson 2](distros/mehmet-linux/docs/02-bootloader-64bit.md) |
+| [Parts 3 to 6](distros/tiny-linux/README.md#part-3-build-the-linux-kernel) | Kernel, `/init`, ISO | [Lesson 3](distros/mehmet-linux/docs/03-linux-kernel.md) |
+| [Part 7](distros/tiny-linux/README.md#part-7-install-it-on-a-hard-disk) | Install on a disk | [Lesson 4](distros/mehmet-linux/docs/04-install-disk.md) |
+| [Part 10](distros/tiny-linux/docs/10-disk-like-ubuntu.md) | GPT, `/boot`, swap | only in the guide |
+| [Part 11](distros/tiny-linux/docs/11-splash-screen.md) | Splash screen | [Lesson 4](distros/mehmet-linux/docs/04-install-disk.md) |
+
+What is finished and what comes next: [TODO.md](TODO.md).
+
 ## Get it
 
 ```bash
@@ -42,8 +68,10 @@ You need Ubuntu (or another Linux) on a 64-bit PC. Each guide lists the packages
 ```text
 mehmet-linux/
 ├── README.md               this page
+├── TODO.md                 what is finished and what comes next
 └── distros/
     ├── tiny-linux/         build it yourself: one guide, every file by hand
+    ├── mehmet-os/          the result: a system built with that guide
     └── mehmet-linux/       the full project: 5 lessons, make targets, tests
         ├── docs/              lessons 0 to 4, glossary, design
         └── ...                bootloader, kernel config, C programs, GRUB menus

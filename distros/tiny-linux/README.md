@@ -4,6 +4,25 @@
 
 **Time:** about 2 hours, including one kernel build of a few minutes.
 
+## How the parts are related
+
+```mermaid
+flowchart LR
+    P1["1<br/>tools"] --> P2["2<br/>boot sector"]
+    P1 --> P3["3<br/>kernel"] --> P4["4<br/>first init"] --> P5["5<br/>prompt"] --> P6["6<br/>ISO"] --> P7["7<br/>installer"]
+    P7 --> P10["10<br/>partitions"] --> P11["11<br/>splash"]
+    P7 -.-> P8["8<br/>make"]
+    P7 -.-> P9["9<br/>virt-manager"]
+```
+
+An arrow means "do this one first". Dotted arrows are optional parts. Nothing else needs part 2: it shows what happens before Linux starts.
+
+Related pages:
+
+- [mehmet-os](../mehmet-os): a system built with this guide
+- [Which lesson explains which part](../../README.md#how-the-folders-are-related)
+- [To-do list](../../TODO.md): what is finished and what comes next
+
 ## The three rules
 
 **Rule 1: always work in this folder.** Every command in this guide runs in `tiny-linux`. Before you start, and whenever you open a new terminal:
