@@ -1,0 +1,36 @@
+#!/bin/bash
+# Build everything and put it in build/tiny-linux.iso.
+# Run it after ANY change (only the kernel is not compiled here).
+
+set -e                     # stop at the first error
+cd "$(dirname "$0")/.."    # go to the folder above scripts
+
+# Stop with a clear message if a file is missing.
+for f in build/vmlinuz iso/grub.cfg iso/installed.cfg iso/early.cfg rootfs/fstab; do
+    if [ ! -f "$f" ]; then
+        echo "Missing file: $f"
+        exit 1
+    fi
+done
+
+echo "=== Programs ==="
+gcc -static -O2 -Wall -o build/hello applications/hello/hello.c
+gcc -static -O2 -Wall -o build/install applications/installer/install.c
+
+echo "=== Live system ==="
+bash scripts/build-initramfs.sh
+mkdir -p build/iso/boot/grub build/iso/install
+cp build/vmlinuz build/initramfs.gz build/iso/boot/
+cp iso/grub.cfg build/iso/boot/grub/grub.cfg
+
+echo "=== Installed system ==="
+bash scripts/build-rootfs.sh
+
+echo "=== GRUB for the hard disk ==="
+grub-mkimage -O i386-pc -o build/iso/install/core.img -c iso/early.cfg -p /grub biosdisk part_gpt ext2 search search_label
+cp /usr/lib/grub/i386-pc/boot.img build/iso/install/boot.img
+
+echo "=== ISO ==="
+grub-mkrescue -o build/tiny-linux.iso build/iso
+
+echo "All done! The ISO is build/tiny-linux.iso"

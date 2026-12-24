@@ -37,6 +37,8 @@ tiny-linux/
 │   ├── build-iso.sh            everything: runs the two above, makes the ISO
 │   └── run.sh                  starts Mehmet Linux
 ├── Makefile                 part 8 (optional)
+├── docs/                    parts 10 and 11
+├── steps/                   the finished files of parts 10 and 11
 └── build/                   everything generated: safe to delete
 ```
 
@@ -1420,6 +1422,15 @@ virsh -c qemu:///system undefine tiny-linux
 
 ---
 
+## Parts 10 and 11: more like Ubuntu
+
+Each part has its own page. The finished files are in `steps/`, so you copy them with one command:
+
+- [Part 10: Partitions like Ubuntu](docs/10-disk-like-ubuntu.md): GPT, `/boot`, swap, a `/` that fills the disk, and `/etc/fstab`
+- [Part 11: A splash screen](docs/11-splash-screen.md) at boot and at power off, with your own picture
+
+---
+
 ## If something goes wrong
 
 | You see | Reason and fix |
@@ -1459,5 +1470,5 @@ The MBR has only 440 bytes for code. That is too small to understand ext4, so it
 
 1. Add a command to `init.c`, for example `mkdir`. The system call is also called `mkdir()`.
 2. Write your own program like `hello.c`. Add it to `rootfs/initramfs.list`, `build/rootfs` and the `Makefile`.
-3. The partition is 64 MB but the disk is 512 MB. See how the [full installer](../mehmet-linux/applications/installer/install.c) grows it.
+3. Give your disk partitions like Ubuntu ([part 10](docs/10-disk-like-ubuntu.md)) and a splash screen ([part 11](docs/11-splash-screen.md)).
 4. The full project explains every piece in detail: [lessons](../mehmet-linux/docs/00-setup.md), [glossary](../mehmet-linux/docs/GLOSSARY.md).
