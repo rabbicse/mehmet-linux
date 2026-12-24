@@ -31,7 +31,12 @@ tiny-linux/
 │   └── installer/install.c
 ├── rootfs/initramfs.list    part 4: the files of the live system
 ├── iso/                     parts 6 and 7: GRUB menus
-├── Makefile                 part 8
+├── scripts/                 parts 5 and 7
+│   ├── build-initramfs.sh      the live system
+│   ├── build-rootfs.sh         the installed system
+│   ├── build-iso.sh            everything: runs the two above, makes the ISO
+│   └── run.sh                  starts Mehmet Linux
+├── Makefile                 part 8 (optional)
 └── build/                   everything generated: safe to delete
 ```
 
@@ -377,34 +382,24 @@ build/gen_init_cpio rootfs/initramfs.list | gzip > build/initramfs.gz
 ### Step 4.4: Boot it
 
 ```bash
-qemu-system-x86_64 -m 256M -nographic -no-reboot -kernel build/vmlinuz -initrd build/initramfs.gz -append "console=ttyS0 quiet"
+qemu-system-x86_64 -kernel build/vmlinuz -initrd build/initramfs.gz -append quiet
 ```
 
-**You should see**, in the terminal:
+**You should see**, in a window:
 
 ```text
 Hello from my own /init! I am process number 1.
 Power off in 5 seconds.
 ```
 
-Then the fake PC switches off, and you are back in Ubuntu.
+Then the fake PC switches off, and the window closes by itself.
 
 | Option | Meaning |
 |---|---|
-| `-m 256M` | 256 MB of RAM |
-| `-nographic` | no window: the fake PC's serial port is this terminal |
 | `-kernel`, `-initrd` | QEMU loads them itself: no bootloader yet |
-| `-append` | the **kernel command line**: print to the serial port, few messages |
+| `-append` | the **kernel command line**: `quiet` means few messages |
 
-**In a window instead**, like a real monitor: leave out `-nographic` and also send the console to the screen (`tty0`). The window closes by itself when the fake PC switches off.
-
-```bash
-qemu-system-x86_64 -m 256M -no-reboot -kernel build/vmlinuz -initrd build/initramfs.gz -append "console=ttyS0 console=tty0 quiet"
-```
-
-With two `console=` options, the kernel prints its messages on both. Your program's `printf` goes to the **last** one, here the window.
-
-**Try it:** run it again without `quiet` to see everything the kernel does first.
+**Try it:** run it again without `-append quiet` to see everything the kernel does first.
 
 ---
 
@@ -636,23 +631,23 @@ build/gen_init_cpio rootfs/initramfs.list | gzip > build/initramfs.gz
 The same command as in step 4.4:
 
 ```bash
-qemu-system-x86_64 -m 256M -nographic -no-reboot -kernel build/vmlinuz -initrd build/initramfs.gz -append "console=ttyS0 quiet"
+qemu-system-x86_64 -kernel build/vmlinuz -initrd build/initramfs.gz -append quiet
 ```
 
-**You should see:**
+**You should see**, in the window:
 
 ```text
 Welcome to Mehmet Linux! Type: help
 
 System : Mehmet Linux (x86_64)
 Kernel : Linux 7.4.0-mylinux
-Memory : 245 MiB
+Memory : 119 MiB
 Root   : RAM (live system), files are lost at power off
 
 mehmet# 
 ```
 
-**Type in Mehmet Linux**, one at a time:
+**Type in Mehmet Linux**, one at a time (click in the window first):
 
 ```text
 hello
@@ -674,15 +669,96 @@ cat /note.txt
 poweroff
 ```
 
-**In a window:** the same command without `-nographic`. This `init` opens a prompt on the screen *and* one on the serial port, so you can type in the window:
-
-```bash
-qemu-system-x86_64 -m 256M -no-reboot -kernel build/vmlinuz -initrd build/initramfs.gz -append "console=ttyS0 console=tty0 quiet"
-```
-
 Start it again and type `cat /note.txt`: you get `No such file or directory`, because the file was only in RAM. Part 7 fixes that. Type `poweroff` to leave.
 
-**Stuck in QEMU?** Hold Ctrl, press A, let go, then press X.
+**Mouse stuck in the window?** Press Ctrl+Alt+G. You can always close the window with the mouse.
+
+**Want to paste commands?** The window cannot paste. This `init` also opens a prompt on the serial port, and `-nographic` connects that to your terminal, where paste works. To leave, type `poweroff`, or hold Ctrl, press A, let go, then press X.
+
+```bash
+qemu-system-x86_64 -m 256M -nographic -no-reboot -kernel build/vmlinuz -initrd build/initramfs.gz -append "console=ttyS0 quiet"
+```
+
+### Step 5.5: One script for compiling and packing
+
+**The idea:** you typed the same commands again and again. A **shell script** is a text file with commands in it. The terminal runs them for you, from top to bottom.
+
+Scripts get their own folder:
+
+```bash
+mkdir -p scripts
+```
+
+Create the file, as in rule 3:
+
+```bash
+vim scripts/build-initramfs.sh
+```
+
+Press `i`, paste this, press Esc, then `:wq` and Enter:
+
+```bash
+#!/bin/bash
+# Compile init and pack the files of the live system into build/initramfs.gz.
+# Run it after you change applications/init/init.c or rootfs/initramfs.list.
+
+set -e              # stop at the first error
+set -o pipefail     # also when the first command of a pipe fails
+cd "$(dirname "$0")/.."    # go to tiny-linux, the folder above scripts
+mkdir -p build
+
+echo "1. Compiling init"
+gcc -static -O2 -Wall -o build/init applications/init/init.c
+
+echo "2. Compiling the packing tool"
+gcc -O2 -o build/gen_init_cpio linux-kernel-src/linux/scripts/gen_init_cpio.c
+
+echo "3. Packing build/initramfs.gz"
+build/gen_init_cpio rootfs/initramfs.list | gzip > build/initramfs.gz
+
+echo "Done!"
+```
+
+Allow Ubuntu to run the file as a program (needed only once):
+
+```bash
+chmod +x scripts/build-initramfs.sh
+```
+
+Run it from the `tiny-linux` folder, like every command in this guide:
+
+```bash
+scripts/build-initramfs.sh
+```
+
+**You should see:**
+
+```text
+1. Compiling init
+2. Compiling the packing tool
+3. Packing build/initramfs.gz
+Done!
+```
+
+| Line in the script | Meaning |
+|---|---|
+| `#!/bin/bash` | always the first line: bash runs this file |
+| `# ...` | a comment, for people. Bash skips it |
+| `set -e` | stop at the first error, so you never see `Done!` after a mistake |
+| `set -o pipefail` | the same for commands joined with a pipe (`\|`) |
+| `cd "$(dirname "$0")/.."` | go to `tiny-linux`: the folder where the script is, then one up (`..`) |
+| `mkdir -p build` | make the `build` folder if it is not there |
+| `echo "..."` | print a message |
+
+The other three lines are the `gcc` and packing commands from steps 4.3 and 5.2. Run the script each time you change `init.c` or `initramfs.list`.
+
+Then start the system:
+
+```bash
+qemu-system-x86_64 -kernel build/vmlinuz -initrd build/initramfs.gz -append quiet
+```
+
+The script does not compile `hello`. If you change `hello.c`, compile it first with the command from step 5.1.
 
 ---
 
@@ -736,19 +812,13 @@ grub-mkrescue -o build/tiny-linux.iso build/iso
 ### Step 6.3: Boot it
 
 ```bash
-qemu-system-x86_64 -m 256M -nographic -drive file=build/tiny-linux.iso,format=raw,if=virtio,readonly=on
+qemu-system-x86_64 -cdrom build/tiny-linux.iso
 ```
 
-**You should see** the GRUB menu, and after 3 seconds your `mehmet#` prompt.
+**You should see**, in a window, the GRUB menu, and after 3 seconds your `mehmet#` prompt.
 
 ```text
 poweroff
-```
-
-In a window, like a real monitor (close it with the mouse):
-
-```bash
-qemu-system-x86_64 -m 256M -drive file=build/tiny-linux.iso,format=raw,if=virtio,readonly=on
 ```
 
 **What happened:** the ISO is a **hybrid** image: it works as a CD, a disk or a USB stick. This is a **live** system: nothing is written to any disk.
@@ -774,6 +844,13 @@ qemu-system-x86_64 -m 256M -drive file=build/tiny-linux.iso,format=raw,if=virtio
 4. The kernel uses the same partition as `/`, so your files are on the disk.
 
 The three pieces travel inside the ISO, in a folder `install/`.
+
+**How this part works:** in steps 7.1 to 7.7 you only **create files**. Then two short commands do everything:
+
+```text
+bash scripts/build-iso.sh       build everything
+bash scripts/run.sh install     start it
+```
 
 ### Step 7.1: Write the installer
 
@@ -905,10 +982,6 @@ int main(int argc, char **argv)
 }
 ```
 
-```bash
-gcc -static -O2 -Wall -o build/install applications/installer/install.c
-```
-
 ### Step 7.2: Add it to the live system
 
 Open the list, press `G`, then `o`, paste this line, Esc, `:wq`:
@@ -919,10 +992,6 @@ vim rootfs/initramfs.list
 
 ```text
 file    /bin/install             build/install  0755  0 0
-```
-
-```bash
-build/gen_init_cpio rootfs/initramfs.list | gzip > build/iso/boot/initramfs.gz
 ```
 
 ### Step 7.3: The menu of the installed system
@@ -942,53 +1011,59 @@ menuentry "Mehmet Linux (installed on the hard disk)" {
 
 There is no `initrd` line: the kernel has its own disk and ext4 drivers, so it uses the partition as `/` directly. `12345678-01` means "partition 1 of the disk with ID 12345678", the ID your installer writes.
 
-### Step 7.4: The files of the installed system
+### Step 7.4: Script 1, the files of the installed system
 
-`build/rootfs` becomes `/` of the installed system. Make its folders:
-
-```bash
-mkdir -p build/rootfs/bin build/rootfs/dev build/rootfs/proc build/rootfs/sys build/rootfs/root build/rootfs/boot/grub/i386-pc
-```
-
-Copy your programs, the kernel and the menu:
+The folder `build/rootfs` becomes `/` of the installed system. This script fills it, then turns it into one file, `rootfs.img`.
 
 ```bash
-cp build/init build/rootfs/init
+mkdir -p scripts
 ```
 
 ```bash
-cp build/hello build/rootfs/bin/hello
+vim scripts/build-rootfs.sh
 ```
 
-```bash
-cp build/vmlinuz build/rootfs/boot/vmlinuz
-```
+Press `i`, paste this, press Esc, then `:wq` and Enter:
 
 ```bash
-cp iso/installed.cfg build/rootfs/boot/grub/grub.cfg
-```
+#!/bin/bash
+# Make build/iso/install/rootfs.img: the files of the installed system.
+# Run it after you change init, hello, the kernel or iso/installed.cfg.
 
-And GRUB's modules (its drivers and commands):
+set -e                     # stop at the first error
+cd "$(dirname "$0")/.."    # go to the folder above scripts
 
-```bash
-cp /usr/lib/grub/i386-pc/*.mod /usr/lib/grub/i386-pc/*.lst build/rootfs/boot/grub/i386-pc/
-```
-
-Turn the folder into a 64 MB ext4 filesystem, inside one file in the ISO:
-
-```bash
+echo "1. Making the folders"
+mkdir -p build/rootfs/bin build/rootfs/dev build/rootfs/proc build/rootfs/sys build/rootfs/root
+mkdir -p build/rootfs/boot/grub/i386-pc
 mkdir -p build/iso/install
-```
 
-```bash
+echo "2. Copying the programs, the kernel and the menu"
+cp build/init build/rootfs/init
+cp build/hello build/rootfs/bin/hello
+cp build/vmlinuz build/rootfs/boot/vmlinuz
+cp iso/installed.cfg build/rootfs/boot/grub/grub.cfg
+
+echo "3. Copying GRUB's modules"
+cp /usr/lib/grub/i386-pc/*.mod /usr/lib/grub/i386-pc/*.lst build/rootfs/boot/grub/i386-pc/
+
+echo "4. Making build/iso/install/rootfs.img"
 rm -f build/iso/install/rootfs.img
-```
-
-```bash
 mke2fs -q -t ext4 -L MYLINUX -E root_owner=0:0 -d build/rootfs build/iso/install/rootfs.img 64M
+
+echo "Done!"
 ```
 
-### Step 7.5: The two GRUB pieces
+| Part | What it does |
+|---|---|
+| 1 | makes the folders of the installed system |
+| 2 | copies your programs, the kernel and the menu |
+| 3 | copies GRUB's modules (its drivers and commands) |
+| 4 | `mke2fs` makes a 64 MB ext4 filesystem from the folder, inside one file |
+
+You don't need to run it: script 2 does that.
+
+### Step 7.5: The first GRUB script
 
 A tiny script that goes inside `core.img`. It tells GRUB where the rest is:
 
@@ -1001,32 +1076,117 @@ search --no-floppy --label MYLINUX --set=root
 set prefix=($root)/boot/grub
 ```
 
+### Step 7.6: Script 2, build everything
+
+This script runs all the build commands in the right order. It also runs `build-initramfs.sh` (step 5.5) and `build-rootfs.sh` (step 7.4).
+
 ```bash
+vim scripts/build-iso.sh
+```
+
+Press `i`, paste this, press Esc, then `:wq` and Enter:
+
+```bash
+#!/bin/bash
+# Build everything and put it in build/tiny-linux.iso.
+# Run it after ANY change (only the kernel is not compiled here).
+
+set -e                     # stop at the first error
+cd "$(dirname "$0")/.."    # go to the folder above scripts
+
+# Stop with a clear message if a file is missing.
+for f in build/vmlinuz iso/grub.cfg iso/installed.cfg iso/early.cfg; do
+    if [ ! -f "$f" ]; then
+        echo "Missing file: $f"
+        exit 1
+    fi
+done
+
+echo "=== Programs ==="
+gcc -static -O2 -Wall -o build/hello applications/hello/hello.c
+gcc -static -O2 -Wall -o build/install applications/installer/install.c
+
+echo "=== Live system ==="
+bash scripts/build-initramfs.sh
+mkdir -p build/iso/boot/grub build/iso/install
+cp build/vmlinuz build/initramfs.gz build/iso/boot/
+cp iso/grub.cfg build/iso/boot/grub/grub.cfg
+
+echo "=== Installed system ==="
+bash scripts/build-rootfs.sh
+
+echo "=== GRUB for the hard disk ==="
 grub-mkimage -O i386-pc -o build/iso/install/core.img -c iso/early.cfg -p /boot/grub biosdisk part_msdos ext2 search search_label
-```
-
-```bash
 cp /usr/lib/grub/i386-pc/boot.img build/iso/install/boot.img
-```
 
-### Step 7.6: Rebuild the ISO and make an empty disk
-
-```bash
+echo "=== ISO ==="
 grub-mkrescue -o build/tiny-linux.iso build/iso
+
+echo "All done! The ISO is build/tiny-linux.iso"
 ```
 
+`grub-mkimage` makes `core.img` with the drivers GRUB needs to read ext4. `boot.img` is the code for the MBR.
+
+### Step 7.7: Script 3, start it
+
 ```bash
-truncate -s 512M build/disk.img
+vim scripts/run.sh
 ```
+
+Press `i`, paste this, press Esc, then `:wq` and Enter:
+
+```bash
+#!/bin/bash
+# Start Mehmet Linux in a window.
+#   bash scripts/run.sh live       the ISO only
+#   bash scripts/run.sh install    the ISO and a hard disk: type "install vda"
+#   bash scripts/run.sh disk       the hard disk only
+
+set -e                     # stop at the first error
+cd "$(dirname "$0")/.."    # go to the folder above scripts
+
+ISO=build/tiny-linux.iso
+DISK=build/disk.img
+QEMU="qemu-system-x86_64 -m 256M -no-reboot"
+
+case "$1" in
+live)
+    $QEMU -cdrom $ISO
+    ;;
+install)
+    # make an empty 512 MB disk, but only if there is none yet
+    [ -f $DISK ] || truncate -s 512M $DISK
+    $QEMU -drive file=$DISK,format=raw,if=none,id=hdd -device virtio-blk-pci,drive=hdd,bootindex=2 \
+          -drive file=$ISO,format=raw,if=none,id=iso,readonly=on -device virtio-blk-pci,drive=iso,bootindex=1
+    ;;
+disk)
+    $QEMU -drive file=$DISK,format=raw,if=virtio
+    ;;
+*)
+    echo "Usage: bash scripts/run.sh live | install | disk"
+    exit 1
+    ;;
+esac
+```
+
+`$1` is the word you type after the script's name. `case` chooses what to do with it.
 
 `build/disk.img` is the fake PC's hard disk. It is an ordinary file, so nothing on your real disk can be erased.
 
-### Step 7.7: Install
+### Step 7.8: Build and install
 
-Start with both, the ISO first (`bootindex=1`):
+Build everything:
 
 ```bash
-qemu-system-x86_64 -m 256M -nographic -no-reboot -drive file=build/disk.img,format=raw,if=none,id=hdd -device virtio-blk-pci,drive=hdd,bootindex=2 -drive file=build/tiny-linux.iso,format=raw,if=none,id=iso,readonly=on -device virtio-blk-pci,drive=iso,bootindex=1
+bash scripts/build-iso.sh
+```
+
+**You should see**, at the end, `All done! The ISO is build/tiny-linux.iso`. If you see `Missing file: ...` instead, create that file first.
+
+Start the ISO together with an empty hard disk:
+
+```bash
+bash scripts/run.sh install
 ```
 
 **Type in Mehmet Linux:**
@@ -1049,10 +1209,10 @@ Done! Mehmet Linux is installed on /dev/vda.
 poweroff
 ```
 
-### Step 7.8: Boot from the hard disk, without the ISO
+### Step 7.9: Boot from the hard disk, without the ISO
 
 ```bash
-qemu-system-x86_64 -m 256M -nographic -no-reboot -drive file=build/disk.img,format=raw,if=virtio
+bash scripts/run.sh disk
 ```
 
 **You should see** that the `Root` line changed:
@@ -1081,9 +1241,20 @@ cat /root/note.txt
 poweroff
 ```
 
+### Part 7 in short
+
+| You want to | Command |
+|---|---|
+| build everything after a change | `bash scripts/build-iso.sh` |
+| start the live system | `bash scripts/run.sh live` |
+| install (type `install vda`) | `bash scripts/run.sh install` |
+| start the installed system | `bash scripts/run.sh disk` |
+
 ---
 
-## Part 8: One command for everything
+## Part 8 (optional): The same with make
+
+Your scripts already do everything. This part shows `make`, the tool that most C projects use.
 
 **The idea:** `make` remembers all those commands, and it repeats only the ones whose input files changed.
 
@@ -1100,7 +1271,7 @@ KSRC   = linux-kernel-src/linux
 KOUT   = linux-kernel-src/kernel
 GRUB   = /usr/lib/grub/i386-pc
 ISO    = build/tiny-linux.iso
-QEMU   = qemu-system-x86_64 -m 256M -nographic -no-reboot
+QEMU   = qemu-system-x86_64 -m 256M -no-reboot
 
 .PHONY: iso run install-run disk-run clean
 
@@ -1260,9 +1431,11 @@ virsh -c qemu:///system undefine tiny-linux
 | The same, on the installed system | Disk or ext4 options missing. Check step 3.3 |
 | `Kernel panic ... Attempted to kill init!` | Your `/init` ended. PID 1 must never end |
 | `install: /dev/vdb: Device or resource busy` | That disk is the ISO itself. Choose the other one |
-| `install: cannot find the ISO` | Started without the ISO. Use step 7.7 |
-| `install: command not found` | You are in the installed system. Only the live system has the installer |
-| `Boot failed: not a bootable disk` | Nothing is installed on `build/disk.img` yet. Do step 7.7 |
+| `install: cannot find the ISO` | Started without the ISO. Use `bash scripts/run.sh install` |
+| `install: command not found`, and `Root` says `hard disk` | You are in the installed system. Only the live system has the installer |
+| `install: command not found`, and `Root` says `RAM` | The ISO has an old `initramfs.gz` without the installer. Check that `rootfs/initramfs.list` has the line of step 7.2, then run `bash scripts/build-iso.sh` |
+| `Boot failed: not a bootable disk` | Nothing is installed on `build/disk.img` yet. Do step 7.8 |
+| `grub>` instead of a menu, when you start from the ISO | The ISO has no boot menu. Create `iso/grub.cfg` (step 6.1), then run `bash scripts/build-iso.sh` |
 | `Failed to get "write" lock` | Another QEMU still uses the disk. Type `poweroff` there first |
 
 ## Check yourself
