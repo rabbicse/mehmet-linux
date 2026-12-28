@@ -71,7 +71,7 @@ You need Ubuntu (or another Linux) on a 64-bit PC. Each guide lists the packages
 mehmet-linux/
 ├── README.md               this page
 ├── TODO.md                 what is finished and what comes next
-├── articles/               the article about Mehmet OS, with its pictures
+├── articles/               a series of articles about Tiny Linux, with the pictures
 └── distros/
     ├── tiny-linux/         build it yourself: one guide, every file by hand
     ├── mehmet-os/          the result: a system built with that guide

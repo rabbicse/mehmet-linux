@@ -9,7 +9,7 @@ To tick a box, change `[ ]` to `[x]`.
 | | Topic | Where |
 |---|---|---|
 | **1** | Finish Mehmet OS | [now](#1-now-finish-mehmet-os) |
-| **2** | Publish the article | [now](#2-now-publish-the-article-on-medium) |
+| **2** | Publish the articles | [now](#2-now-publish-the-articles-on-medium) |
 | **3** | Improve the Tiny Linux guide | [next](#3-next-improve-the-tiny-linux-guide) |
 | **4** | Run on a real PC | [next](#4-next-run-on-a-real-pc) |
 | **5** | New lessons | [later](#5-later-new-lessons-for-mehmet-linux) |
@@ -24,7 +24,7 @@ To tick a box, change `[ ]` to `[x]`.
 
 - [x] Parts 1 to 7: boot sector, kernel, `init`, ISO, installer
 - [x] **Save your work.** Commit everything, also the new scripts in `distros/mehmet-os/scripts`
-- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). **Skip it for now:** its `Makefile` does not work with parts 10 and 11 yet (see topic 3)
+- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). Take the `Makefile` of part 11, it works with Mehmet OS too: `cp ../tiny-linux/steps/part-11-splash/Makefile .`
 - [ ] Optional: [part 9, virt-manager](distros/tiny-linux/README.md#part-9-optional-virt-manager)
 
 ### Part 10: partitions like Ubuntu
@@ -59,17 +59,36 @@ To tick a box, change `[ ]` to `[x]`.
 
 - [ ] Write one program in Rust or Go: [step 11 of the guide](distros/mehmet-os/README.md#step-11-optional-use-rust-or-go-instead-of-c). Go needs two more kernel options
 
-## 2. Now: publish the article on Medium
+## 2. Now: publish the articles on Medium
 
-The text and the pictures are in [articles/mehmet-os](articles/mehmet-os/article.md).
+A series named "Linux by Hand", about Tiny Linux. Each part has its own folder in `articles/tiny-linux`, with the text and the pictures. The banners for the six parts are in `articles/tiny-linux/banners`.
+
+**Part 1: the first program** ([article](articles/tiny-linux/part-1/article.md))
 
 - [ ] Read it aloud once, and change what does not sound like you
 - [ ] Copy it to Medium and add the pictures
 - [ ] Put the link to the article in the [README](README.md)
 
+**The next parts** (each one is based on a part of the [guide](distros/tiny-linux/README.md))
+
+- [ ] Part 2: a prompt that listens, with commands like `ls`, `cat` and `poweroff` (guide part 5)
+- [ ] Part 3: apps in Go, Rust and Python, and their sizes next to C (new, not in the guide)
+- [ ] Part 4: GRUB, an ISO that boots, and a live USB stick (guide part 6; the live USB stick is new)
+- [ ] Part 5: the installer, a modern partition table and swap (guide parts 7 and 10)
+- [ ] Part 6: a splash screen (guide part 11)
+
+What the new things need (tested in QEMU with kernel 7.4):
+
+- Go: `CONFIG_EPOLL` and `CONFIG_EVENTFD`. Rust: nothing extra
+- Python: `CONFIG_FUTEX`, its standard library, the C libraries it uses, and `/dev/urandom`. About 28 MB of files, 11 MB in the ISO
+- USB keyboard: `CONFIG_SYSFS`, `CONFIG_INPUT`, `CONFIG_HID_GENERIC`, `CONFIG_USB`, `CONFIG_USB_HID` and `CONFIG_USB_XHCI_HCD`
+- Still to do before Part 4: try the USB stick on a real PC. It starts only with the BIOS ("Legacy" or "CSM"), not with UEFI
+
+- [ ] After each new part, add links between the parts on Medium
+
 ## 3. Next: improve the Tiny Linux guide
 
-- [ ] Make the `Makefile` of part 8 work with parts 10 and 11
+- [x] `make` works with parts 10 and 11 too: each part brings its own `Makefile`
 - [ ] Test parts 10 and 11 in virt-manager
 - [x] Test the splash screen with `reboot`. `run.sh disk` starts again now, the window does not close
 
