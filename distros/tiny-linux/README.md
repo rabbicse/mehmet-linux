@@ -1403,6 +1403,8 @@ poweroff
 
 The installed system on `build/disk.img` still has the old prompt. Run `make install-run` and `install vda` again to update it. That erases the files on the disk.
 
+**Later, in parts 10 and 11:** they bring their own `Makefile`, which knows the new files. The commands stay the same.
+
 ---
 
 ## Part 9 (optional): virt-manager

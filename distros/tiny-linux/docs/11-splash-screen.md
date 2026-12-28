@@ -66,6 +66,7 @@ A **pipe** connects two programs: what one writes, the other one reads. You know
 | [build-kernel.sh](../steps/part-11-splash/scripts/build-kernel.sh) | new: compiles the kernel |
 | [build-rootfs.sh](../steps/part-11-splash/scripts/build-rootfs.sh), [build-iso.sh](../steps/part-11-splash/scripts/build-iso.sh) | copy the new files too |
 | [run.sh](../steps/part-11-splash/scripts/run.sh) | you can choose the size of the screen, and `reboot` really starts again |
+| [Makefile](../steps/part-11-splash/Makefile) | only for `make` (part 8): knows the new files |
 
 ## Now do it
 
@@ -206,6 +207,16 @@ After each change, build again. To see it on the hard disk, install again too (s
 ```bash
 bash scripts/build-iso.sh
 ```
+
+## Do you like `make` better?
+
+Step 11.2 also copied a new `Makefile`. `make iso` does steps 11.3 and 11.4 together: `my.config` is new, so it compiles the kernel too, but only once. `make install-run` and `make disk-run` start the system, like in [part 10](10-disk-like-ubuntu.md#do-you-like-make-better). To choose a screen:
+
+```bash
+make disk-run SCREEN=1920x1080
+```
+
+`make` sees when a file is new or changed, but not when you delete one. So after `rm iso/splash.png`, do `make clean` first.
 
 ## How the code works
 

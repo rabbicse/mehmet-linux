@@ -50,6 +50,7 @@ sector 0    sectors 1-33   1 MiB      2 MiB        66 MiB      194 MiB          
 | [early.cfg](../steps/part-10-disk/iso/early.cfg), [installed.cfg](../steps/part-10-disk/iso/installed.cfg), [grub.cfg](../steps/part-10-disk/iso/grub.cfg) | the new places of the files |
 | [build-rootfs.sh](../steps/part-10-disk/scripts/build-rootfs.sh) | makes two filesystems: `/` and `/boot` |
 | [build-iso.sh](../steps/part-10-disk/scripts/build-iso.sh) | GRUB gets the driver for GPT |
+| [Makefile](../steps/part-10-disk/Makefile) | only for `make` (part 8): knows the new files |
 
 ## Now do it
 
@@ -205,6 +206,17 @@ Each partition starts where the one before it ends. If you move the swap, also c
 | `fstab: cannot find PARTLABEL=...` | The name in `rootfs/fstab` and in `install.c` must be the same |
 | `Kernel panic ... Unable to mount root fs` | The disk has the old system, or no partition named `root`. Do steps 10.2 and 10.3 again |
 
-The `Makefile` of part 8 only knows the files of part 7. From here on, use the scripts.
+## Do you like `make` better?
+
+Step 10.1 also copied a new `Makefile`, because the one of [part 8](../README.md#part-8-optional-the-same-with-make) knows only the files of part 7. The commands are still the same:
+
+| Instead of | you can type |
+|---|---|
+| `bash scripts/build-iso.sh` | `make iso` |
+| `bash scripts/run.sh live` | `make run` |
+| `bash scripts/run.sh install` | `make install-run` |
+| `bash scripts/run.sh disk` | `make disk-run` |
+
+`make run` and `make install-run` also build what changed. Did you add your own program to the old `Makefile`? Then add it to the new one too.
 
 **Next:** [Part 11: a splash screen](11-splash-screen.md)
