@@ -75,28 +75,23 @@ To tick a box, change `[ ]` to `[x]`.
 
 A series named "Linux by Hand", about Tiny Linux. Each part has its own folder in `articles/tiny-linux`, with the text and the pictures. The banners for the six parts are in `articles/tiny-linux/banners`.
 
-**Part 1: the first program** ([article](articles/tiny-linux/part-1/article.md))
+**Part 1: process number 1** ([article](articles/tiny-linux/part-1/article.md))
 
-- [ ] Read it aloud once, and change what does not sound like you
-- [ ] Copy it to Medium and add the pictures
-- [ ] Put the link to the article in the [README](README.md)
+- [x] Publish it: [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3)
+- [x] Put the link to the article in the [README](README.md)
 
-**The next parts** (each one is based on a part of the [guide](distros/tiny-linux/README.md))
+**Parts 2 to 6** are written and tested in QEMU. For each one: read it aloud once, change what does not sound like you, copy it to Medium, and add the pictures by hand.
 
-- [ ] Part 2: a prompt that listens, with commands like `ls`, `cat` and `poweroff` (guide part 5)
-- [ ] Part 3: apps in Go, Rust and Python, and their sizes next to C (new, not in the guide)
-- [ ] Part 4: GRUB, an ISO that boots, and a live USB stick (guide part 6; the live USB stick is new)
-- [ ] Part 5: the installer, a modern partition table and swap (guide parts 7 and 10)
-- [ ] Part 6: a splash screen (guide part 11)
+- [ ] [Part 2](articles/tiny-linux/part-2/article.md): a prompt that listens, with `ls`, `cat` and `poweroff`
+- [ ] [Part 3](articles/tiny-linux/part-3/article.md): apps in Go, Rust and Python, and their sizes next to C
+- [ ] [Part 4](articles/tiny-linux/part-4/article.md): GRUB, one ISO file, and a live USB stick
+- [ ] Before you publish Part 4: try the USB stick on a real PC. Until now it is only tested in QEMU. It starts only with the BIOS ("Legacy" or "CSM"), not with UEFI
+- [ ] [Part 5](articles/tiny-linux/part-5/article.md): the installer, a modern partition table and swap
+- [ ] [Part 6](articles/tiny-linux/part-6/article.md): a splash screen
+- [ ] After each new part, add links between the parts on Medium. The new parts link only to Part 1 now
+- [ ] Add the addresses of LinkedIn, the newsletter and YouTube at the end of each article
 
-What the new things need (tested in QEMU with kernel 7.4):
-
-- Go: `CONFIG_EPOLL` and `CONFIG_EVENTFD`. Rust: nothing extra
-- Python: `CONFIG_FUTEX`, its standard library, the C libraries it uses, and `/dev/urandom`. About 28 MB of files, 11 MB in the ISO
-- USB keyboard: `CONFIG_SYSFS`, `CONFIG_INPUT`, `CONFIG_HID_GENERIC`, `CONFIG_USB`, `CONFIG_USB_HID` and `CONFIG_USB_XHCI_HCD`
-- Still to do before Part 4: try the USB stick on a real PC. It starts only with the BIOS ("Legacy" or "CSM"), not with UEFI
-
-- [ ] After each new part, add links between the parts on Medium
+The parts build on each other: the reader keeps one folder, `~/my-linux`. So a change in one part can break the parts after it.
 
 ## 3. Next: improve the Tiny Linux guide
 

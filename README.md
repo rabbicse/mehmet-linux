@@ -18,6 +18,8 @@ This repository holds two small Linux distributions. Both boot from an ISO, show
 
 **New here?** The quickest start is the [Mehmet OS step-by-step guide](distros/mehmet-os/README.md): build a finished small system, install it, then add your own program. It takes about 45 minutes.
 
+**Do you prefer articles?** Read the series "Linux by Hand" on Medium: [Part 1, Become Process Number 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3).
+
 **Not sure?** Start with Tiny Linux to build it once with your own hands. Then read the Mehmet Linux lessons for the details of each piece.
 
 ```mermaid
