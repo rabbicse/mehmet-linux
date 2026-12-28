@@ -16,6 +16,8 @@ This repository holds two small Linux distributions. Both boot from an ISO, show
 | **Time** | about 2 hours | about 6 hours, over 5 lessons |
 | **Start here** | [distros/tiny-linux/README.md](distros/tiny-linux/README.md) | [Lesson 0: setup](distros/mehmet-linux/docs/00-setup.md) |
 
+**New here?** The quickest start is the [Mehmet OS step-by-step guide](distros/mehmet-os/README.md): build a finished small system, install it, then add your own program. It takes about 45 minutes.
+
 **Not sure?** Start with Tiny Linux to build it once with your own hands. Then read the Mehmet Linux lessons for the details of each piece.
 
 ```mermaid
@@ -34,7 +36,7 @@ flowchart LR
 ```
 
 - [tiny-linux](distros/tiny-linux/README.md) is the **guide**.
-- [mehmet-os](distros/mehmet-os) is the **result**: a system built by hand with that guide. So far it has parts 1 to 7.
+- [mehmet-os](distros/mehmet-os/README.md) is the **result**: a system built by hand with that guide. So far it has parts 1 to 7. It has its own guide for beginners.
 - [mehmet-linux](distros/mehmet-linux/README.md) is the **full project**. Its lessons explain the same topics in more detail.
 
 Did a part of the guide, and want to know more? Read the lesson next to it:
@@ -69,6 +71,7 @@ You need Ubuntu (or another Linux) on a 64-bit PC. Each guide lists the packages
 mehmet-linux/
 ├── README.md               this page
 ├── TODO.md                 what is finished and what comes next
+├── articles/               the article about Mehmet OS, with its pictures
 └── distros/
     ├── tiny-linux/         build it yourself: one guide, every file by hand
     ├── mehmet-os/          the result: a system built with that guide
