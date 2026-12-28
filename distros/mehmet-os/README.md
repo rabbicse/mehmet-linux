@@ -22,7 +22,7 @@ It has partitions and users like Ubuntu, and a start screen that shows what the 
 2. [Get the project](#step-2-get-the-project)
 3. [Build the kernel](#step-3-build-the-kernel)
 4. [Build Mehmet OS](#step-4-build-mehmet-os)
-5. [Start it](#step-5-start-it)
+5. [Try it](#step-5-try-it)
 6. [Install it on a hard disk](#step-6-install-it-on-a-hard-disk)
 7. [Check that your files stay](#step-7-check-that-your-files-stay)
 8. [Understand what you built](#step-8-understand-what-you-built)
@@ -41,7 +41,7 @@ Every step tells you what to type and what you should see. If you see something 
 | **init** | The first program that the kernel starts. It is process number 1 (**PID 1**) |
 | **root** | The user who may do everything. Also called the administrator |
 | **ISO** | One file with everything in it, to start a PC from. Ubuntu is downloaded as an ISO too |
-| **Live system** | A system that runs from memory. Your files are lost when you switch off |
+| **Live system** | A system that runs without installing it. It changes nothing on the PC, and your files are lost when you switch off |
 | **Partition** | A part of a hard disk. Mehmet OS makes four of them |
 | **Swap** | Extra space on the disk for when the memory is full |
 | **Splash screen** | The picture that you see while a system starts |
@@ -53,7 +53,7 @@ More words: [glossary](../mehmet-linux/docs/GLOSSARY.md).
 ## Step 1: Install the tools
 
 ```bash
-sudo apt install -y git build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev cpio curl e2fsprogs fdisk imagemagick fonts-dejavu-core fonts-noto-core pango1.0-tools fakeroot
+sudo apt install -y git build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev cpio curl e2fsprogs fdisk imagemagick fonts-dejavu-core fonts-noto-core pango1.0-tools fakeroot squashfs-tools
 ```
 
 ## Step 2: Get the project
@@ -120,13 +120,24 @@ bash scripts/build-iso.sh
 
 **You should see**, at the end: `All done! The ISO is build/tiny-linux.iso`. (The file has the name of the guide. Inside is Mehmet OS.)
 
-## Step 5: Start it
+## Step 5: Try it
 
 ```bash
 bash scripts/run.sh live
 ```
 
-A window opens. **You should see** a menu. After 3 seconds the start screen comes, with a bar and messages, and then the prompt `mehmet$`. That is you: the normal user `mehmet`.
+A window opens. **You should see** this menu:
+
+![The menu of the ISO](docs/images/menu.png)
+
+| Menu entry | What it does |
+|---|---|
+| **Try Mehmet OS** | starts the live system. It reads its files from the ISO |
+| **Install Mehmet OS** | the same, but the installer starts by itself (step 6) |
+| **Try ... from memory** | copies the system into memory first. Then you can take the ISO out |
+| **Start from the hard disk** | starts the system that you installed |
+
+Press Enter, or wait 5 seconds. The start screen comes, with a bar and messages, and then the prompt `mehmet$`. That is you: the normal user `mehmet`.
 
 ![The live system, after typing hello](docs/images/live.png)
 
@@ -141,7 +152,7 @@ Click in the window and type a command, then press Enter. Try these, one at a ti
 | `cat /proc/cpuinfo` | shows what the kernel knows about the CPU |
 | `poweroff` | switches the virtual PC off |
 
-Look at the line `Root`. It says `RAM (live system)`: this system runs from memory.
+Look at the line `Root`. It says `live system`: nothing is installed, and everything you write is only in memory.
 
 **The mouse is stuck in the window?** Press Ctrl+Alt+G.
 
@@ -153,21 +164,25 @@ Start the ISO again, now together with an empty virtual hard disk:
 bash scripts/run.sh install
 ```
 
-Wait for the prompt. An installation erases a disk, so only **root** may do it. Become root. Type **in Mehmet OS**:
+In the menu, press the arrow key **down** once and then Enter: **Install Mehmet OS on a hard disk**.
+
+After the start screen, the installer shows your disks. Here there is only one, the virtual hard disk `vda`. Type its name:
 
 ```text
-su
+vda
 ```
 
-The prompt changes to `root#`. Now install:
+It asks again, because it will erase everything on that disk. Type:
 
 ```text
-install vda
+yes
 ```
 
-`vda` is the name of the virtual hard disk. **You should see** six lines with numbers, and then `Done!`:
+**You should see** six lines with numbers, and then `Done!`:
 
-![The installer makes four partitions](docs/images/install.png)
+![The installer asks, and then makes four partitions](docs/images/install.png)
+
+The ISO itself is never in the list, so you cannot erase it by mistake.
 
 The installer cut the disk into four partitions, like Ubuntu can do it:
 
@@ -177,6 +192,8 @@ The installer cut the disk into four partitions, like Ubuntu can do it:
 | `boot` | 64 MiB | the kernel and GRUB's menu. You see it as the folder `/boot` |
 | `swap` | 128 MiB | no files, only extra space for the memory |
 | `root` | the rest | everything else. You see it as `/` |
+
+**You can also start the installer from the prompt.** Only root may do it, so type `su` first, and then `install`.
 
 **Why not one big partition?** One would work too. But this way, a full `/` cannot damage the files that start the system.
 
@@ -269,24 +286,46 @@ Each of these pieces comes from a file in this folder. A good order to read them
 |---|---|---|
 | [hello.c](applications/hello/hello.c) | a small program | the simplest program in the system |
 | [init.c](applications/init/init.c) | PID 1 **and** the prompt | start at `main()`, at the bottom, and read up |
-| [initramfs.list](rootfs/initramfs.list) | the list of files in the live system | one line for each file |
+| [live.c](applications/live/live.c) | the first step of the live system | the picture of the three layers, at the top |
+| [initramfs.list](rootfs/initramfs.list) | the files for that first step | one line for each file |
 | [grub.cfg](iso/grub.cfg) | the menu of the ISO | `linux` loads the kernel, `initrd` loads the files |
 | [install.c](applications/installer/install.c) | the installer | the numbered messages: they are the steps. `set_part` makes a partition |
 | [fstab](rootfs/fstab) | the list of partitions to use at the start | one line for each partition |
 | [splash.c](applications/splash/splash.c) | the start screen | start at `main()`, at the bottom |
 | [installed.cfg](iso/installed.cfg) | the menu of the installed system | `root=` says which partition is `/` |
-| [build-rootfs.sh](scripts/build-rootfs.sh) | makes the files of the installed system: one image for `/`, one for `/boot` | which files it copies |
+| [build-rootfs.sh](scripts/build-rootfs.sh) | puts the files of the system together and packs them, for the ISO and for the hard disk | which files it copies |
 
-**There are two systems with the same programs.** This is the most important idea here:
+**The live system and the installed system have the same files.** This is the most important idea here. `scripts/build-rootfs.sh` puts all files in one folder, and packs this folder twice:
 
 | | Live system | Installed system |
 |---|---|---|
 | Starts from | the ISO | the hard disk |
-| Files are in | memory | the partitions `root` and `boot` |
-| Made by | `rootfs/initramfs.list` | `scripts/build-rootfs.sh` |
-| Files after power off | lost | kept |
+| The files are in | `system.squashfs`, one packed file on the ISO | the partitions `root` and `boot` |
+| What you change goes | to memory | to the disk |
+| After power off | lost | kept |
 
-So a new program must be added in **both** places. You do that in step 10.
+**How can you write files, when nobody can change the ISO?** With layers, like on the live system of Ubuntu:
+
+```mermaid
+flowchart TB
+    O["<b>/</b> &nbsp; what you see (overlay)"] --> T["your changes, in memory (tmpfs)"]
+    O --> S["the packed system on the ISO, only for reading (squashfs)"]
+```
+
+You read a file: the kernel looks in the upper layer first, then in the lower one. You write a file: it always goes to the upper layer. The program that builds these layers is [live.c](applications/live/live.c). It runs before `init`, and it does four things:
+
+1. It looks at every disk until it finds the ISO.
+2. It puts the layers together.
+3. It adds the installer, and removes `/etc/fstab`, so that your hard disk is not used. Both only in the upper layer.
+4. It makes the result the new `/`, and starts `init`.
+
+**See the layers yourself.** In the live system, become root with `su`, and destroy a program on purpose:
+
+```text
+write /bin/hello broken
+```
+
+Now `hello` does not work any more. But only the layer in memory has changed. Type `reboot`, start the live system again, and `hello` is back.
 
 **How does the start screen know what happens?** `init` does the work and `splash` draws. Between them is a **pipe**: what one program writes, the other one can read. In `init.c` it looks like this:
 
@@ -433,9 +472,9 @@ int main(void)
 }
 ```
 
-Now tell the project about it, in three files.
+Now tell the project about it, in two files.
 
-**1. Compile it.** In `scripts/build-iso.sh`, add this line under the three other `gcc` lines:
+**1. Compile it.** In `scripts/build-iso.sh`, add this line under the other `gcc` lines:
 
 ```bash
 gcc -static -O2 -Wall -o build/countdown applications/countdown/countdown.c
@@ -443,17 +482,13 @@ gcc -static -O2 -Wall -o build/countdown applications/countdown/countdown.c
 
 `-static` puts the C library inside the program. Mehmet OS has no `/lib` folder, so a program must bring everything with it.
 
-**2. Put it in the live system.** In `rootfs/initramfs.list`, add this as a new line at the end:
-
-```text
-file    /bin/countdown           build/countdown  0755  0 0
-```
-
-**3. Put it in the installed system.** In `scripts/build-rootfs.sh`, add this line under the line with `build/hello`:
+**2. Put it in the system.** In `scripts/build-rootfs.sh`, add this line under the line with `build/hello`:
 
 ```bash
 cp build/countdown build/rootfs/bin/countdown
 ```
+
+That is all: the live system and the installed system both get it.
 
 Build and start:
 
@@ -570,15 +605,18 @@ Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, b
 | `The program convert is missing` | A tool is missing. Do step 1 again |
 | `gen_init_cpio.c: No such file or directory` | The source code of Linux is missing. Do step 3 |
 | The screen stays blue, and there is no prompt | The kernel is an old one, without graphics. Do `bash scripts/build-kernel.sh`, then steps 4 and 6 |
+| `The live system cannot start`, and `/ro` or `/dev/loop0` | The kernel is an old one. Do `bash scripts/build-kernel.sh`, then step 4 |
+| `The live system cannot start`, and `Looking for the ISO` | The kernel does not see the drive with the ISO. Choose **from memory** in the menu |
+| `There is no hard disk` in the installer | You started with `run.sh live`. Use `bash scripts/run.sh install` |
 | `install: /dev/vda is too small` | The disk needs at least 300 MiB |
 | `Swap : 0 MiB` in the installed system | This is an old installation. Do step 6 again |
 | `ln: failed to create symbolic link ... File exists` | You did this before. Go on |
-| `countdown: command not found` | A line of step 10 is missing. Check all three files, then build again |
+| `countdown: command not found` | A line of step 10 is missing. Check both files, then build again |
 | `runtime: epollcreate failed` | A Go program needs two more kernel options: see step 11 |
 | `install: only root can do this` | Type `su`, then try again |
 | `Permission denied` | You are the normal user. Write your files in `/home/mehmet`, or type `su` first |
 | `install: command not found` | You are in the installed system. Only the live system has the installer |
-| `install: /dev/vdb: Device or resource busy` | `vdb` is the ISO. Type `install vda` |
+| `install: /dev/vdb: Device or resource busy` | `vdb` is the ISO. Type `install` without a name to see the disks |
 | `Boot failed: not a bootable disk` | Nothing is installed on the virtual disk yet. Do step 6 |
 | `Kernel panic ... Attempted to kill init!` | `init.c` ended. PID 1 must never end |
 | `Failed to get "write" lock` | Mehmet OS is still running in another window. Type `poweroff` there |

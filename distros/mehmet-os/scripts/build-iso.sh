@@ -11,10 +11,10 @@ if [ ! -f build/vmlinuz ]; then
     echo "Do this first: bash scripts/build-kernel.sh"
     exit 1
 fi
-for t in convert fakeroot pango-view; do
+for t in convert fakeroot pango-view mksquashfs; do
     if ! command -v $t > /dev/null; then
         echo "The program $t is missing."
-        echo "Do this first: sudo apt install -y imagemagick fakeroot pango1.0-tools fonts-noto-core"
+        echo "Do this first: sudo apt install -y imagemagick fakeroot pango1.0-tools fonts-noto-core squashfs-tools"
         exit 1
     fi
 done
@@ -26,21 +26,21 @@ for f in iso/grub.cfg iso/installed.cfg iso/early.cfg rootfs/fstab; do
 done
 
 echo "=== Programs ==="
+gcc -static -O2 -Wall -o build/init applications/init/init.c
 gcc -static -O2 -Wall -o build/hello applications/hello/hello.c
-gcc -static -O2 -Wall -o build/install applications/installer/install.c
 gcc -static -O2 -Wall -o build/splash applications/splash/splash.c -lm
 
 echo "=== Pictures ==="
 bash scripts/make-pictures.sh
 
-echo "=== Live system ==="
+echo "=== First step of the live system ==="
 bash scripts/build-initramfs.sh
 mkdir -p build/iso/boot/grub build/iso/install
 cp build/vmlinuz build/initramfs.gz build/iso/boot/
 cp iso/grub.cfg build/iso/boot/grub/grub.cfg
 cp build/splash.png build/iso/boot/grub/splash.png
 
-echo "=== Installed system ==="
+echo "=== The system: for the ISO and for the hard disk ==="
 bash scripts/build-rootfs.sh
 
 echo "=== GRUB for the hard disk ==="

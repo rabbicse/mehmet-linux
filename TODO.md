@@ -24,7 +24,7 @@ To tick a box, change `[ ]` to `[x]`.
 
 - [x] Parts 1 to 7: boot sector, kernel, `init`, ISO, installer
 - [x] **Save your work.** Commit everything, also the new scripts in `distros/mehmet-os/scripts`
-- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). Take the `Makefile` of part 11, it works with Mehmet OS too: `cp ../tiny-linux/steps/part-11-splash/Makefile .`
+- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). Mehmet OS has its own `Makefile`: try `make run`
 - [ ] Optional: [part 9, virt-manager](distros/tiny-linux/README.md#part-9-optional-virt-manager)
 
 ### Part 10: partitions like Ubuntu
@@ -54,6 +54,18 @@ To tick a box, change `[ ]` to `[x]`.
 - [x] The kernel protects the system files from the normal user
 - [ ] Later: a password for `su`
 - [ ] Later: add this to the [Tiny Linux guide](distros/tiny-linux/README.md) too, as a new part. There you are still always root
+
+### A live system like Ubuntu
+
+**Why:** you can try Mehmet OS on a PC without changing it. A USB stick will need this too.
+
+- [x] The menu of the ISO: try it, install it, run it from memory, or start from the hard disk
+- [x] The live and the installed system come from the same files: add a program in one place, not in two
+- [x] You can change everything in the live system, and it is all gone after a restart (SquashFS and OverlayFS)
+- [x] The installer shows the disks and asks before it erases one
+- [x] Commit and push
+- [ ] Later: keep your files on the USB stick (Ubuntu calls it "persistence"). Needs USB support first: [topic 4](#4-next-run-on-a-real-pc)
+- [ ] Later: add this to the [Tiny Linux guide](distros/tiny-linux/README.md) too
 
 ### Optional: programs in Rust or Go
 

@@ -96,7 +96,7 @@ static int find_part(const char *label, char *dev, size_t size)
 }
 
 /* Read /etc/fstab. start=1: mount everything. start=0: unmount it again.
- * The live system has no /etc/fstab, so nothing happens there. */
+ * live.c removes /etc/fstab in the live system, so nothing happens there. */
 static void fstab(int start)
 {
     char line[256], what[64], where[64], type[16], dev[300];
@@ -154,7 +154,8 @@ static void disks(void)
                 sscanf(line, "PARTNAME=%63s", label);
             fclose(f);
         }
-        if (sectors && strncmp(e[i]->d_name, "sr", 2))      /* not the CD drive */
+        if (sectors && strncmp(e[i]->d_name, "sr", 2)       /* not the CD drive */
+                    && strncmp(e[i]->d_name, "loop", 4))    /* not a file */
             printf("%-8s %5llu MiB  %s\n", e[i]->d_name, sectors / 2048, label);
         free(e[i]);
     }
@@ -178,7 +179,7 @@ static void info(void)
     /* 0xEF53 is the "magic number" of ext4 */
     printf("Root   : %s\n", f.f_type == 0xEF53
            ? "hard disk (ext4), files are kept"
-           : "RAM (live system), files are lost at power off");
+           : "live system, your files are lost at power off");
 }
 
 static void ls(const char *path)
@@ -305,8 +306,9 @@ static void shell(int root)
 }
 
 /* One screen or serial port. This process stays root and waits. The shell
- * is another process, so it can give up its rights and we keep ours. */
-static void session(const char *tty)
+ * is another process, so it can give up its rights and we keep ours.
+ * install = 1: start the installer first. */
+static void session(const char *tty, int install)
 {
     int fd, status, root = 0;
 
@@ -329,6 +331,14 @@ static void session(const char *tty)
         _exit(0);
     }
     wait(NULL);
+
+    if (install) {              /* chosen in the menu of the ISO */
+        char *arg[] = { "install", NULL };
+
+        printf("\n");
+        fflush(stdout);
+        run(arg);
+    }
 
     for (;;) {
         fflush(stdout);         /* or the copy prints it a second time */
@@ -358,8 +368,10 @@ static void make_homes(void)
         perror("/home/" USER);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    /* the menu of the ISO can give us the word "install" */
+    int install = argc > 1 && !strcmp(argv[1], "install");
     const char *tty[] = { "/dev/tty1", "/dev/ttyS0" };  /* screen, serial */
 
     mount("dev",  "/dev",  "devtmpfs", 0, NULL);
@@ -374,7 +386,7 @@ int main(void)
     if (access("/etc/fstab", R_OK) == 0)
         fstab(1);
     else
-        say(60, "Live system: running from memory", "");
+        say(60, "Live system: this PC is not changed", "");
     make_homes();
     say(90, "Starting the prompt", "");
     say(100, "Welcome!", "");
@@ -382,7 +394,7 @@ int main(void)
 
     for (int i = 0; i < 2; i++)
         if (fork() == 0)
-            session(tty[i]);
+            session(tty[i], install && i == 0);
 
     /* PID 1 must never end. It also cleans up processes that ended. */
     for (;;)

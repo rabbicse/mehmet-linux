@@ -1,7 +1,7 @@
 #!/bin/bash
 # Start Mehmet OS in a window.
 #   bash scripts/run.sh live       the ISO only
-#   bash scripts/run.sh install    the ISO and a hard disk: type "install vda"
+#   bash scripts/run.sh install    the ISO and an empty hard disk, to install on
 #   bash scripts/run.sh disk       the hard disk only
 # Add a size to try another screen, for example:
 #   bash scripts/run.sh disk 1920x1080

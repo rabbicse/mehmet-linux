@@ -1,10 +1,14 @@
 /* /bin/install: install Mehmet OS with partitions like Ubuntu's.
- * EVERYTHING ON THAT DISK IS ERASED. Usage: install vda
+ * EVERYTHING ON THAT DISK IS ERASED.
+ *
+ *   install        shows the disks and asks
+ *   install vda    installs on vda, without a question
  *
  *   partition 1  grub    1 MiB    the second part of GRUB (core.img)
  *   partition 2  boot   64 MiB    ext4, /boot: kernel and GRUB's files
  *   partition 3  swap  128 MiB    extra space when the RAM is full
  *   partition 4  root  the rest   ext4, /                             */
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -59,6 +63,10 @@ static void mount_iso(void)
     const char *name[] = { "vda", "vdb", "sda", "sdb", "sr0", "sr1" };
     char dev[32];
 
+    if (access("/cdrom/install/rootfs.img", R_OK) == 0) {
+        printf("1. The ISO is in /cdrom\n");   /* live.c did it already */
+        return;
+    }
     mkdir("/cdrom", 0755);
     for (int i = 0; i < 6; i++) {
         snprintf(dev, sizeof dev, "/dev/%s", name[i]);
@@ -230,26 +238,101 @@ static void grow_root(const char *part, uint64_t sectors)
         die("unmounting the new /");
 }
 
+/* read one line from the keyboard, without the Enter at the end */
+static void answer(const char *question, char *text, int size)
+{
+    printf("%s", question);
+    if (!fgets(text, size, stdin))
+        *text = 0;
+    text[strcspn(text, "\r\n")] = 0;
+}
+
+/* Is this a disk that we can install on? Gives its size in MiB, or 0. */
+static unsigned long long usable(const char *name)
+{
+    uint64_t size = 0;
+    char dev[300];
+    int fd;
+
+    if (!strncmp(name, "loop", 4) || !strncmp(name, "sr", 2))
+        return 0;                       /* a file, or a CD drive */
+    snprintf(dev, sizeof dev, "/sys/class/block/%s/partition", name);
+    if (access(dev, F_OK) == 0)
+        return 0;                       /* only a part of a disk */
+    snprintf(dev, sizeof dev, "/dev/%s", name);
+    fd = open(dev, O_RDONLY | O_EXCL);  /* the ISO is in use: that fails */
+    if (fd < 0)
+        return 0;
+    if (ioctl(fd, BLKGETSIZE64, &size) < 0)
+        size = 0;
+    close(fd);
+    return size >> 20;
+}
+
+/* Show the disks and ask. Gives 1 if the user is sure. */
+static int ask(char *name, int size)
+{
+    struct dirent **e, *p;
+    char path[300], sure[8];
+    int count = 0, n = scandir("/sys/class/block", &e, NULL, alphasort);
+
+    printf("Install Mehmet OS on a hard disk\n\nDISK      SIZE       PARTITIONS\n");
+    for (int i = 0; i < n; i++) {
+        unsigned long long mb = usable(e[i]->d_name);
+        int parts = 0;
+
+        if (mb) {
+            /* the partitions of vda are folders: vda/vda1, vda/vda2 ... */
+            snprintf(path, sizeof path, "/sys/class/block/%s", e[i]->d_name);
+            DIR *d = opendir(path);
+            while (d && (p = readdir(d)))
+                parts += !strncmp(p->d_name, e[i]->d_name, strlen(e[i]->d_name));
+            if (d) closedir(d);
+            printf("%-8s %5llu MiB  %d\n", e[i]->d_name, mb, parts);
+            count++;
+        }
+        free(e[i]);
+    }
+    if (n >= 0) free(e);
+    if (!count) {
+        printf("There is no hard disk.\n");
+        return 0;
+    }
+
+    answer("\nWhich disk? Type its name, or only Enter to stop: ", name, size);
+    if (!*name)
+        return 0;
+    if (strchr(name, '/') || !usable(name)) {
+        printf("%s is not in the list.\n", name);
+        return 0;
+    }
+    printf("\nEVERYTHING on %s will be erased. ", name);
+    answer("Are you sure? Type yes: ", sure, sizeof sure);
+    printf("\n");
+    return !strcmp(sure, "yes");
+}
+
 int main(int argc, char **argv)
 {
     uint64_t size, sectors, last;
-    char dev[32], part[40];
+    char name[16], dev[32], part[40];
     int disk, fd;
 
     setvbuf(stdout, NULL, _IONBF, 0);
-    if (argc != 2) {
-        printf("Usage: install DISK     example: install vda\n"
-               "Everything on that disk is erased!\n");
-        return 1;
-    }
     if (getuid() != 0) {
         printf("install: only root can do this. Type: su\n");
+        return 1;
+    }
+    if (argc > 1) {
+        snprintf(name, sizeof name, "%s", argv[1]);
+    } else if (!ask(name, sizeof name)) {
+        printf("Nothing was changed. To try again: su, then install\n");
         return 1;
     }
     mount_iso();
 
     /* O_EXCL: refuse a disk that is in use, for example the ISO itself */
-    snprintf(dev, sizeof dev, "/dev/%s", argv[1]);
+    snprintf(dev, sizeof dev, "/dev/%s", name);
     disk = open(dev, O_RDWR | O_EXCL);
     if (disk < 0 || ioctl(disk, BLKGETSIZE64, &size) < 0)
         die(dev);
@@ -292,8 +375,8 @@ int main(int argc, char **argv)
     close(fd);
     grow_root(part, last + 1 - 194 * MB);
 
-    umount("/cdrom");
     sync();
-    printf("Done! Mehmet OS is installed on %s.\n", dev);
+    printf("Done! Mehmet OS is installed on %s.\n"
+           "Type poweroff, take the ISO out, and start the PC again.\n", dev);
     return 0;
 }

@@ -1,17 +1,10 @@
-# type  name in the new system   file here    mode  user group
-dir     /dev                                  0755  0 0
-nod     /dev/console                          0600  0 0  c 5 1
-dir     /proc                                 0755  0 0
-dir     /sys                                  0755  0 0
-dir     /bin                                  0755  0 0
-file    /init                    build/init   0755  0 0
-file    /bin/hello               build/hello  0755  0 0
-file    /bin/install             build/install  0755  0 0
-dir     /etc                                  0755  0 0
-file    /bin/splash              build/splash   0755  0 0
-dir     /etc/splash                           0755  0 0
-file    /etc/splash/background.raw build/background.raw 0644  0 0
-file    /etc/splash/name.raw     build/name.raw   0644  0 0
-file    /etc/splash/tagline.raw  build/tagline.raw 0644  0 0
-file    /etc/splash/bold.raw     build/bold.raw   0644  0 0
-file    /etc/splash/normal.raw   build/normal.raw 0644  0 0
+# The first files of the live system. They only find the real system on the
+# ISO and start it (see applications/live/live.c). Your own programs do not
+# belong here: add them in scripts/build-rootfs.sh.
+#
+# type  name in the new system   file here      mode  user group
+dir     /dev                                    0755  0 0
+nod     /dev/console                            0600  0 0  c 5 1
+dir     /sys                                    0755  0 0
+file    /init                    build/live     0755  0 0
+file    /install                 build/install  0755  0 0
