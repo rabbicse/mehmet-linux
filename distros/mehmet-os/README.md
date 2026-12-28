@@ -215,7 +215,7 @@ Start from the hard disk, without the ISO:
 bash scripts/run.sh disk
 ```
 
-First the screen is only blue: GRUB is loading the kernel. Then **you should see** these messages, one after the other:
+First the screen is blue and says `Loading Mehmet OS ...`: GRUB is loading the kernel. Then **you should see** these messages, one after the other:
 
 | Message | What happens |
 |---|---|
