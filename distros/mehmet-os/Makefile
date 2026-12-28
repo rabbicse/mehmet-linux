@@ -63,11 +63,11 @@ $(ISO): build/vmlinuz build/iso/boot/initramfs.gz build/iso/install/bootfs.img b
 
 # Another screen? For example: make run SCREEN=1920x1080
 
-# the live system only
+# start from the ISO: try it, or install it on the virtual hard disk
 run: $(ISO)
 > bash scripts/run.sh live $(SCREEN)
 
-# the live system and an empty hard disk, to install on
+# the same
 install-run: $(ISO)
 > bash scripts/run.sh install $(SCREEN)
 

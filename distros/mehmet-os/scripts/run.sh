@@ -32,7 +32,7 @@ live|install)
 disk)
     if ! installed; then
         echo "There is no system on the hard disk ($DISK) yet."
-        echo "Do this first: bash scripts/run.sh install"
+        echo "Do this first: bash scripts/run.sh live, and choose Install in the menu"
         exit 1
     fi
     # no -no-reboot here, so "reboot" really starts again
