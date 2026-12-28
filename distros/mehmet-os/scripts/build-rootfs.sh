@@ -40,6 +40,8 @@ chmod -R u=rwX,go=rX "$TMP"
 mksquashfs "$TMP/rootfs" build/iso/live/system.squashfs -noappend -all-root -quiet -no-progress
 
 # fakeroot: the files belong to root in the images, not to you.
+# mke2fs asks a question if the image is there already, so delete it first.
+rm -f build/iso/install/rootfs.img build/iso/install/bootfs.img
 fakeroot mke2fs -q -t ext4 -b 4096 -L MYROOT -E root_owner=0:0 -d "$TMP/rootfs" build/iso/install/rootfs.img 64M
 fakeroot mke2fs -q -t ext4 -b 4096 -L MYBOOT -E root_owner=0:0 -d "$TMP/bootfs" build/iso/install/bootfs.img 64M
 

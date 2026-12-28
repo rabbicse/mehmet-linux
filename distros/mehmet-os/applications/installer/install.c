@@ -276,7 +276,9 @@ static int ask(char *name, int size)
     char path[300], sure[8];
     int count = 0, n = scandir("/sys/class/block", &e, NULL, alphasort);
 
-    printf("Install Mehmet OS on a hard disk\n\nDISK      SIZE       PARTITIONS\n");
+    /* \033[1;36m = write in cyan, \033[1;31m = in red, \033[0m = normal */
+    printf("\033[1;36mInstall Mehmet OS on a hard disk\033[0m\n\n"
+           "\033[1;36mDISK      SIZE       PARTITIONS\033[0m\n");
     for (int i = 0; i < n; i++) {
         unsigned long long mb = usable(e[i]->d_name);
         int parts = 0;
@@ -306,7 +308,7 @@ static int ask(char *name, int size)
         printf("%s is not in the list.\n", name);
         return 0;
     }
-    printf("\nEVERYTHING on %s will be erased. ", name);
+    printf("\n\033[1;31mEVERYTHING on %s will be erased.\033[0m ", name);
     answer("Are you sure? Type yes: ", sure, sizeof sure);
     printf("\n");
     return !strcmp(sure, "yes");

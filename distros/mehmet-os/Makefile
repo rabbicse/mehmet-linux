@@ -11,7 +11,7 @@ SHELL = /bin/bash
 
 KSRC   = linux-kernel-src/linux
 GRUB   = /usr/lib/grub/i386-pc
-ISO    = build/tiny-linux.iso
+ISO    = build/mehmet-os-amd64.iso
 
 .PHONY: iso run install-run disk-run clean
 

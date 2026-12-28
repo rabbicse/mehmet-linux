@@ -118,7 +118,7 @@ Build everything:
 bash scripts/build-iso.sh
 ```
 
-**You should see**, at the end: `All done! The ISO is build/tiny-linux.iso`. (The file has the name of the guide. Inside is Mehmet OS.)
+**You should see**, at the end: `All done! The ISO is build/mehmet-os-amd64.iso`. (`amd64` is the kind of CPU: 64-bit, from Intel or AMD. Ubuntu names its ISO files like this too.)
 
 ## Step 5: Try it
 
@@ -135,7 +135,7 @@ A window opens. **You should see** this menu:
 | **Try Mehmet OS** | starts the live system. It reads its files from the ISO |
 | **Install Mehmet OS** | the same, but the installer starts by itself (step 6) |
 | **Try ... from memory** | copies the system into memory first. Then you can take the ISO out |
-| **Start from the hard disk** | starts the system that you installed |
+| **Start Mehmet OS from the hard disk** | starts the system that you installed. You see this line only after [step 6](#step-6-install-it-on-a-hard-disk) |
 
 Press Enter, or wait 5 seconds. The start screen comes, with a bar and messages, and then the prompt `mehmet$`. That is you: the normal user `mehmet`.
 
@@ -145,12 +145,16 @@ Click in the window and type a command, then press Enter. Try these, one at a ti
 
 | Type | What it does |
 |---|---|
-| `help` | shows the commands |
+| `help` | shows all commands, and the programs in `/bin` |
 | `info` | shows the kernel, the memory, who you are and where `/` is |
 | `ls /bin` | shows the programs |
 | `hello` | runs a program |
 | `cat /proc/cpuinfo` | shows what the kernel knows about the CPU |
 | `poweroff` | switches the virtual PC off |
+
+This is what `help` shows:
+
+![The commands, in groups](docs/images/help.png)
 
 Look at the line `Root`. It says `live system`: nothing is installed, and everything you write is only in memory.
 
@@ -158,10 +162,10 @@ Look at the line `Root`. It says `live system`: nothing is installed, and everyt
 
 ## Step 6: Install it on a hard disk
 
-Start the ISO again, now together with an empty virtual hard disk:
+Start the ISO again. An empty virtual hard disk is already connected. It is a file, `build/disk.img`:
 
 ```bash
-bash scripts/run.sh install
+bash scripts/run.sh live
 ```
 
 In the menu, press the arrow key **down** once and then Enter: **Install Mehmet OS on a hard disk**.
@@ -429,6 +433,8 @@ The first number goes from left to right, the second one from top to bottom, and
 
 Two rules help to choose good colours. Use only a few colours that are close to each other, for example deep blue, light blue and cyan. And keep the background much darker than everything on it: then the text is easy to read on every screen.
 
+**The colours of the prompt** are in `init.c`, in `SCREEN_COLOURS`. For example, `0A1A33` is the dark blue behind the text. The logo next to the information is a few lines lower, in `info()`: it is made of block letters like `█` and `▄`.
+
 **Your own picture behind it:** save any PNG picture as `iso/splash.png`. It is made a little darker, so that the white text is easy to read. To get the blue one back, delete the file.
 
 Build and start again, with the same two commands as above.
@@ -500,7 +506,7 @@ bash scripts/build-iso.sh
 bash scripts/run.sh live
 ```
 
-Type `countdown` in Mehmet OS. **You should see** it count from 5 to 1, and then `Lift-off!`.
+Type `countdown` in Mehmet OS. **You should see** it count from 5 to 1, and then `Lift-off!`. Type `help` too: your program is in the list now.
 
 You just did what every Linux distribution does: you compiled a program and put it in the system.
 
@@ -607,9 +613,9 @@ Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, b
 | The screen stays blue, and there is no prompt | The kernel is an old one, without graphics. Do `bash scripts/build-kernel.sh`, then steps 4 and 6 |
 | `The live system cannot start`, and `/ro` or `/dev/loop0` | The kernel is an old one. Do `bash scripts/build-kernel.sh`, then step 4 |
 | `The live system cannot start`, and `Looking for the ISO` | The kernel does not see the drive with the ISO. Choose **from memory** in the menu |
-| `There is no hard disk` in the installer | You started with `run.sh live`. Use `bash scripts/run.sh install` |
+| `There is no hard disk` in the installer | No disk is connected. Start with `bash scripts/run.sh live`: it always connects one |
 | `install: /dev/vda is too small` | The disk needs at least 300 MiB |
-| `Swap : 0 MiB` in the installed system | This is an old installation. Do step 6 again |
+| `Swap` is `0 MiB` in the installed system | This is an old installation. Do step 6 again |
 | `ln: failed to create symbolic link ... File exists` | You did this before. Go on |
 | `countdown: command not found` | A line of step 10 is missing. Check both files, then build again |
 | `runtime: epollcreate failed` | A Go program needs two more kernel options: see step 11 |
@@ -617,7 +623,7 @@ Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, b
 | `Permission denied` | You are the normal user. Write your files in `/home/mehmet`, or type `su` first |
 | `install: command not found` | You are in the installed system. Only the live system has the installer |
 | `install: /dev/vdb: Device or resource busy` | `vdb` is the ISO. Type `install` without a name to see the disks |
-| `Boot failed: not a bootable disk` | Nothing is installed on the virtual disk yet. Do step 6 |
+| `There is no system on the hard disk` | Nothing is installed on the virtual disk yet. Do step 6, until you see `Done!` |
 | `Kernel panic ... Attempted to kill init!` | `init.c` ended. PID 1 must never end |
 | `Failed to get "write" lock` | Mehmet OS is still running in another window. Type `poweroff` there |
 

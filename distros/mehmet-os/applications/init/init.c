@@ -27,6 +27,26 @@
 #define USER     "mehmet"       /* the normal user. Change it to your name! */
 #define USER_ID  1000           /* Ubuntu gives the first user 1000 too */
 
+/* ---- colours ----
+ * These are not text: they tell the screen how to write what comes next. */
+#define NORMAL  "\033[0m"
+#define WHITE   "\033[1;37m"
+#define CYAN    "\033[1;36m"
+#define RED     "\033[1;31m"
+#define TITLE(text) CYAN text NORMAL "\n"
+
+/* The screen knows 16 colours, and we may choose them: \033]P, the number
+ * of the colour (0 to F), then red, green and blue. These are the colours
+ * of the splash screen. The end clears the screen. Only for the screen:
+ * a serial port does not understand this. */
+#define SCREEN_COLOURS \
+    "\033]P00A1A33"     /* 0: behind the text, dark blue */ \
+    "\033]P7D5E3F5"     /* 7: normal text */ \
+    "\033]P9FF7B7B"     /* 9: red, for root */ \
+    "\033]PE3FE0F5"     /* E: cyan, for titles */ \
+    "\033]PFFFFFFF"     /* F: white */ \
+    NORMAL "\033[2J\033[H"
+
 /* ---- the splash screen ----
  * /bin/splash draws it. We tell it what we are doing, through a pipe:
  * what we write into pipe_in, it reads as its normal input. */
@@ -137,7 +157,7 @@ static void disks(void)
     struct dirent **e;
     int n = scandir("/sys/class/block", &e, NULL, alphasort);
 
-    printf("NAME      SIZE       LABEL\n");
+    printf(TITLE("NAME      SIZE       LABEL"));
     for (int i = 0; i < n; i++) {
         unsigned long long sectors = 0;
         char label[64] = "";
@@ -162,8 +182,15 @@ static void disks(void)
     if (n >= 0) free(e);
 }
 
+/* one line of info(): a part of the logo, a name and a value */
+static void row(const char *logo, const char *name, const char *value)
+{
+    printf("  %s" NORMAL "    " CYAN "%-8s" NORMAL "%s\n", logo, name, value);
+}
+
 static void info(void)
 {
+    char text[200];
     struct utsname u;
     struct sysinfo s;
     struct statfs f;
@@ -171,15 +198,20 @@ static void info(void)
     uname(&u);
     sysinfo(&s);
     statfs("/", &f);
-    printf("System : Mehmet OS (%s)\n", u.machine);
-    printf("Kernel : %s %s\n", u.sysname, u.release);
-    printf("User   : %s\n", getuid() == 0 ? "root" : USER);
-    printf("Memory : %lu MiB\n", s.totalram * s.mem_unit >> 20);
-    printf("Swap   : %lu MiB\n", s.totalswap * s.mem_unit >> 20);
+    printf("\n");
+    snprintf(text, sizeof text, WHITE "Mehmet OS" NORMAL " (%s)", u.machine);
+    row(WHITE "██" CYAN "█▄  ▄█" WHITE "██", "System", text);
+    snprintf(text, sizeof text, "%s %s", u.sysname, u.release);
+    row(WHITE "██" CYAN "▀█▄▄█▀" WHITE "██", "Kernel", text);
+    row(WHITE "██" CYAN " ▀██▀ " WHITE "██", "User", getuid() == 0 ? "root" : USER);
+    snprintf(text, sizeof text, "%lu MiB", s.totalram * s.mem_unit >> 20);
+    row(WHITE "██" CYAN "      " WHITE "██", "Memory", text);
+    snprintf(text, sizeof text, "%lu MiB", s.totalswap * s.mem_unit >> 20);
+    row(WHITE "██" CYAN "      " WHITE "██", "Swap", text);
     /* 0xEF53 is the "magic number" of ext4 */
-    printf("Root   : %s\n", f.f_type == 0xEF53
-           ? "hard disk (ext4), files are kept"
-           : "live system, your files are lost at power off");
+    row(WHITE "██" CYAN "      " WHITE "██", "Root", f.f_type == 0xEF53
+        ? "hard disk (ext4), files are kept"
+        : "live system, your files are lost at power off");
 }
 
 static void ls(const char *path)
@@ -216,6 +248,35 @@ static void write_file(char **arg, int n)
         fprintf(f, "%s%s", arg[i], i < n - 1 ? " " : "\n");
     fclose(f);
     sync();                     /* put it on the disk now, not later */
+}
+
+static void help(int root)
+{
+    struct dirent **e;
+    int n = scandir("/bin", &e, NULL, alphasort);
+
+    printf(TITLE("Files")
+           "  ls [DIR]          show the files in a folder\n"
+           "  cat FILE          show what is in a file\n"
+           "  write FILE TEXT   put a text into a file\n"
+           "\n" TITLE("System")
+           "  info              show the kernel, the memory and the user\n"
+           "  disks             show the disks and partitions\n"
+           "  reboot            start again\n"
+           "  poweroff          switch off\n"
+           "\n" TITLE("User"));
+    printf(root ? "  exit              be " USER " again\n"
+                : "  su                become root, who may change everything\n");
+
+    /* every program in /bin, so your own programs are here too */
+    printf("\n" TITLE("Programs") " ");
+    for (int i = 0; i < n; i++) {
+        if (e[i]->d_name[0] != '.' && strcmp(e[i]->d_name, "splash"))
+            printf(" %s ", e[i]->d_name);       /* splash is only for us */
+        free(e[i]);
+    }
+    if (n >= 0) free(e);
+    printf("\n");
 }
 
 static void power(int how)
@@ -270,7 +331,7 @@ static void shell(int root)
 
     for (;;) {
         /* # means: careful, you are root. $ is a normal user. */
-        printf(root ? "\nroot# " : "\n" USER "$ ");
+        printf(root ? "\n" RED "root# " NORMAL : "\n" CYAN USER "$ " NORMAL);
         fflush(stdout);
         if (!fgets(line, sizeof line, stdin)) {
             if (ferror(stdin))          /* this PC has no serial port */
@@ -288,9 +349,7 @@ static void shell(int root)
             continue;
 
         if      (!strcmp(arg[0], "help"))
-            printf("info  disks  ls [DIR]  cat FILE  write FILE TEXT  reboot  poweroff\n"
-                   "su: become root    exit: be " USER " again\n"
-                   "Programs in /bin work too. Look with: ls /bin\n");
+            help(root);
         else if (!strcmp(arg[0], "info"))             info();
         else if (!strcmp(arg[0], "disks"))            disks();
         else if (!strcmp(arg[0], "ls"))               ls(n > 1 ? arg[1] : "/");
@@ -323,7 +382,9 @@ static void session(const char *tty, int install)
 
     signal(SIGINT, SIG_IGN);    /* Ctrl+C must not stop the shell */
 
-    printf("\nWelcome to Mehmet OS! Type: help\n\n");
+    if (!strcmp(tty, "/dev/tty1"))
+        printf(SCREEN_COLOURS);
+    fflush(stdout);
     if (fork() == 0) {          /* show the info as the normal user */
         if (setgid(USER_ID) == 0 && setuid(USER_ID) == 0)
             info();
@@ -331,6 +392,8 @@ static void session(const char *tty, int install)
         _exit(0);
     }
     wait(NULL);
+
+    printf("\n  Welcome! Type " CYAN "help" NORMAL " to see what you can do.\n");
 
     if (install) {              /* chosen in the menu of the ISO */
         char *arg[] = { "install", NULL };

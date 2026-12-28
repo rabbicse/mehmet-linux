@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build everything and put it in build/tiny-linux.iso.
+# Build everything and put it in build/mehmet-os-amd64.iso.
 # Run it after ANY change (only the kernel is not compiled here).
 
 set -e                     # stop at the first error
@@ -48,6 +48,6 @@ grub-mkimage -O i386-pc -o build/iso/install/core.img -c iso/early.cfg -p /grub 
 cp /usr/lib/grub/i386-pc/boot.img build/iso/install/boot.img
 
 echo "=== ISO ==="
-grub-mkrescue -o build/tiny-linux.iso build/iso
+grub-mkrescue -o build/mehmet-os-amd64.iso build/iso
 
-echo "All done! The ISO is build/tiny-linux.iso"
+echo "All done! The ISO is build/mehmet-os-amd64.iso"
