@@ -1,0 +1,5 @@
+# /etc/fstab: what to mount at boot. /init reads this file.
+# partition       mount point  type  options   dump  pass
+PARTLABEL=root    /            ext4  defaults  0     1
+PARTLABEL=boot    /boot        ext4  defaults  0     2
+PARTLABEL=swap    none         swap  sw        0     0

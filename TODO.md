@@ -18,31 +18,42 @@ To tick a box, change `[ ]` to `[x]`.
 
 ## 1. Now: finish Mehmet OS
 
-[Mehmet OS](distros/mehmet-os/README.md) starts, installs itself and keeps files. Now it gets closer to Ubuntu. Work in the folder `distros/mehmet-os`.
+[Mehmet OS](distros/mehmet-os/README.md) starts, installs itself and keeps files. It has partitions and a start screen like Ubuntu. What is left is small. Work in the folder `distros/mehmet-os`.
 
 ### Before you start
 
 - [x] Parts 1 to 7: boot sector, kernel, `init`, ISO, installer
-- [ ] **Save your work.** Commit everything, also `scripts/build-iso.sh` and `scripts/run.sh`: these two are not in git yet. Part 10 replaces your `init.c` and `install.c`, and with a commit you can always go back
-- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). **Do it now or skip it:** its `Makefile` does not work after part 10
+- [x] **Save your work.** Commit everything, also the new scripts in `distros/mehmet-os/scripts`
+- [ ] Optional: [part 8, the same with `make`](distros/tiny-linux/README.md#part-8-optional-the-same-with-make). **Skip it for now:** its `Makefile` does not work with parts 10 and 11 yet (see topic 3)
 - [ ] Optional: [part 9, virt-manager](distros/tiny-linux/README.md#part-9-optional-virt-manager)
 
 ### Part 10: partitions like Ubuntu
 
-**Why:** now everything is in one partition of 64 MB, also on a big disk. After this part, `/` fills the disk, and there is swap (extra memory on the disk).
+**Why:** before, everything was in one partition of 64 MB, also on a big disk. Now `/` fills the disk, and there is swap (extra memory on the disk).
 
-- [ ] Follow [part 10](distros/tiny-linux/docs/10-disk-like-ubuntu.md): copy the files, build, type `install vda`
-- [ ] **Finished when** `disks` shows four partitions: `grub`, `boot`, `swap` and `root`
-- [ ] Commit
+- [x] Follow [part 10](distros/tiny-linux/docs/10-disk-like-ubuntu.md): copy the files, build, type `install vda`
+- [x] **Finished when** `disks` shows four partitions: `grub`, `boot`, `swap` and `root`
+- [x] Commit
 
-### Part 11: a splash screen
+### Part 11: a live splash screen
 
-**Why:** a picture instead of a black screen, when the system starts and stops. Needs part 10.
+**Why:** you see what the system is doing when it starts and stops. Needs part 10.
 
-- [ ] Follow [part 11](distros/tiny-linux/docs/11-splash-screen.md). You compile the kernel again, because the old one cannot show pictures
-- [ ] **Finished when** you see the picture at the start and at `poweroff`
-- [ ] Use your own picture: save it as `iso/splash.png` and build again
-- [ ] Commit and push
+- [x] Follow [part 11](distros/tiny-linux/docs/11-splash-screen.md). You compile the kernel again, because the old one cannot show pictures
+- [x] A progress bar, and messages about what really happens
+- [x] It fits every screen: tested from 320x200 to 5120x1440, also higher than wide
+- [x] **Finished when** you see it at the start and at `poweroff`
+- [ ] Optional: use your own picture: save it as `iso/splash.png` and build again
+- [x] Commit and push
+
+### Users: root and mehmet
+
+**Why:** before, you were always root, and one wrong command could destroy the system.
+
+- [x] You start as the normal user `mehmet`. `su` makes you root, `exit` brings you back
+- [x] The kernel protects the system files from the normal user
+- [ ] Later: a password for `su`
+- [ ] Later: add this to the [Tiny Linux guide](distros/tiny-linux/README.md) too, as a new part. There you are still always root
 
 ### Optional: programs in Rust or Go
 
@@ -60,7 +71,7 @@ The text and the pictures are in [articles/mehmet-os](articles/mehmet-os/article
 
 - [ ] Make the `Makefile` of part 8 work with parts 10 and 11
 - [ ] Test parts 10 and 11 in virt-manager
-- [ ] Test the splash screen with `reboot` (only `poweroff` is tested). `run.sh` starts QEMU with `-no-reboot`, so there the window closes instead of starting again
+- [x] Test the splash screen with `reboot`. `run.sh disk` starts again now, the window does not close
 
 ## 4. Next: run on a real PC
 

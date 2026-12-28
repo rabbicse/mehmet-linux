@@ -36,7 +36,7 @@ flowchart LR
 ```
 
 - [tiny-linux](distros/tiny-linux/README.md) is the **guide**.
-- [mehmet-os](distros/mehmet-os/README.md) is the **result**: a system built by hand with that guide. So far it has parts 1 to 7. It has its own guide for beginners.
+- [mehmet-os](distros/mehmet-os/README.md) is the **result**: a system built with that guide. It has parts 1 to 7, 10 and 11: partitions like Ubuntu and a live splash screen. It has its own guide for beginners.
 - [mehmet-linux](distros/mehmet-linux/README.md) is the **full project**. Its lessons explain the same topics in more detail.
 
 Did a part of the guide, and want to know more? Read the lesson next to it:

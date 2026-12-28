@@ -4,7 +4,9 @@
 
 Mehmet OS is a very small Linux system, built by hand. It has the real Linux kernel, and one small C program that does the rest.
 
-![Mehmet OS started from its hard disk](docs/images/disk.png)
+It has partitions and users like Ubuntu, and a start screen that shows what the system is doing:
+
+![The start screen of Mehmet OS](docs/images/splash-boot.png)
 
 **You need:** Ubuntu, a 64-bit PC, about 5 GB of free space, and basic terminal commands (`cd`, `ls`). To understand the code, some C helps.
 
@@ -12,7 +14,7 @@ Mehmet OS is a very small Linux system, built by hand. It has the real Linux ker
 
 **Is it safe?** Yes. Everything runs in **QEMU**, a program that pretends to be a whole PC. Its hard disk is an ordinary file, so nothing on your real disk can be erased.
 
-(On Windows, Ubuntu in WSL is an option. The commands are the same.)
+(On Windows, Ubuntu in WSL is an option. The commands are the same, but do step 2 in your Ubuntu home folder: type `cd ~` first. In a Windows folder such as `/mnt/c` or `/mnt/d`, step 3 is slow, and some files of the kernel have names that Windows cannot keep apart.)
 
 ## The steps
 
@@ -24,22 +26,25 @@ Mehmet OS is a very small Linux system, built by hand. It has the real Linux ker
 6. [Install it on a hard disk](#step-6-install-it-on-a-hard-disk)
 7. [Check that your files stay](#step-7-check-that-your-files-stay)
 8. [Understand what you built](#step-8-understand-what-you-built)
-9. [Make your first change](#step-9-make-your-first-change)
+9. [Make it your own](#step-9-make-it-your-own)
 10. [Add your own program](#step-10-add-your-own-program)
 11. [Optional: use Rust or Go instead of C](#step-11-optional-use-rust-or-go-instead-of-c)
 
 Every step tells you what to type and what you should see. If you see something else, look at [If something goes wrong](#if-something-goes-wrong).
 
-## Six words to know first
+## Nine words to know first
 
 | Word | Meaning |
 |---|---|
 | **Kernel** | The core of the system. It controls the memory, the disks, the keyboard and the screen |
 | **Bootloader** | The program that loads the kernel when a PC starts. We use **GRUB**, like Ubuntu |
 | **init** | The first program that the kernel starts. It is process number 1 (**PID 1**) |
+| **root** | The user who may do everything. Also called the administrator |
 | **ISO** | One file with everything in it, to start a PC from. Ubuntu is downloaded as an ISO too |
 | **Live system** | A system that runs from memory. Your files are lost when you switch off |
-| **Partition** | A part of a hard disk. The installed system lives in one |
+| **Partition** | A part of a hard disk. Mehmet OS makes four of them |
+| **Swap** | Extra space on the disk for when the memory is full |
+| **Splash screen** | The picture that you see while a system starts |
 
 More words: [glossary](../mehmet-linux/docs/GLOSSARY.md).
 
@@ -48,7 +53,7 @@ More words: [glossary](../mehmet-linux/docs/GLOSSARY.md).
 ## Step 1: Install the tools
 
 ```bash
-sudo apt install -y git build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev cpio curl e2fsprogs
+sudo apt install -y git build-essential nasm qemu-system-x86 grub-common grub-pc-bin xorriso mtools bc bison flex libssl-dev libelf-dev cpio curl e2fsprogs fdisk imagemagick fonts-dejavu-core fonts-noto-core pango1.0-tools fakeroot
 ```
 
 ## Step 2: Get the project
@@ -91,45 +96,21 @@ Give it a short name:
 ln -s linux-7.4 linux-kernel-src/linux
 ```
 
-Start with a kernel where almost everything is switched **off**:
-
-```bash
-make -C linux-kernel-src/linux O=$PWD/linux-kernel-src/kernel tinyconfig
-```
-
-Add the options that Mehmet OS needs. They are in [my.config](linux-kernel-src/my.config):
-
-```bash
-cat linux-kernel-src/my.config >> linux-kernel-src/kernel/.config
-```
-
-Let the kernel add what those options depend on. Lines with `override: reassigning to symbol` are fine:
-
-```bash
-make -C linux-kernel-src/kernel olddefconfig
-```
-
 Compile it. This takes a few minutes:
 
 ```bash
-make -C linux-kernel-src/kernel -j$(nproc) bzImage
+bash scripts/build-kernel.sh
 ```
 
-**You should see**, at the end: `Kernel: arch/x86/boot/bzImage is ready`.
+**You should see**, at the end: `Done!`
 
-Copy it to the place where the next steps look for it:
+**What did it do?** Three things:
 
-```bash
-cp linux-kernel-src/kernel/arch/x86/boot/bzImage build/vmlinuz
-```
+1. It started with a kernel where almost everything is switched **off**.
+2. It switched **on** what Mehmet OS needs. That list is [my.config](linux-kernel-src/my.config).
+3. It compiled the kernel and copied it to `build/vmlinuz`.
 
 ## Step 4: Build Mehmet OS
-
-Two scripts are not in this folder yet. Copy them from the Tiny Linux guide:
-
-```bash
-cp ../tiny-linux/scripts/build-iso.sh ../tiny-linux/scripts/run.sh scripts/
-```
 
 Build everything:
 
@@ -145,7 +126,7 @@ bash scripts/build-iso.sh
 bash scripts/run.sh live
 ```
 
-A window opens. **You should see** a menu, and after 3 seconds the prompt `mehmet#`. (The system calls itself "Mehmet Linux" on the screen.)
+A window opens. **You should see** a menu. After 3 seconds the start screen comes, with a bar and messages, and then the prompt `mehmet$`. That is you: the normal user `mehmet`.
 
 ![The live system, after typing hello](docs/images/live.png)
 
@@ -154,7 +135,7 @@ Click in the window and type a command, then press Enter. Try these, one at a ti
 | Type | What it does |
 |---|---|
 | `help` | shows the commands |
-| `info` | shows the kernel, the memory and where `/` is |
+| `info` | shows the kernel, the memory, who you are and where `/` is |
 | `ls /bin` | shows the programs |
 | `hello` | runs a program |
 | `cat /proc/cpuinfo` | shows what the kernel knows about the CPU |
@@ -172,15 +153,32 @@ Start the ISO again, now together with an empty virtual hard disk:
 bash scripts/run.sh install
 ```
 
-Wait for the prompt. Then type **in Mehmet OS**:
+Wait for the prompt. An installation erases a disk, so only **root** may do it. Become root. Type **in Mehmet OS**:
+
+```text
+su
+```
+
+The prompt changes to `root#`. Now install:
 
 ```text
 install vda
 ```
 
-`vda` is the name of the virtual hard disk. **You should see** four lines with numbers, and then `Done!`:
+`vda` is the name of the virtual hard disk. **You should see** six lines with numbers, and then `Done!`:
 
-![The installer](docs/images/install.png)
+![The installer makes four partitions](docs/images/install.png)
+
+The installer cut the disk into four partitions, like Ubuntu can do it:
+
+| Partition | Size | What is in it |
+|---|---|---|
+| `grub` | 1 MiB | the second half of GRUB. The first half is in the very first sector of the disk |
+| `boot` | 64 MiB | the kernel and GRUB's menu. You see it as the folder `/boot` |
+| `swap` | 128 MiB | no files, only extra space for the memory |
+| `root` | the rest | everything else. You see it as `/` |
+
+**Why not one big partition?** One would work too. But this way, a full `/` cannot damage the files that start the system.
 
 Switch it off:
 
@@ -196,10 +194,27 @@ Start from the hard disk, without the ISO:
 bash scripts/run.sh disk
 ```
 
+First the screen is only blue: GRUB is loading the kernel. Then **you should see** these messages, one after the other:
+
+| Message | What happens |
+|---|---|
+| `Started Linux 7.4.0-mylinux` | the kernel runs, and it started your `init` |
+| `Mounting /boot` | the partition `boot` becomes the folder `/boot` |
+| `Switching on swap` | the kernel may use the partition `swap` |
+| `Starting the prompt`, `Welcome!` | ready |
+
+Look at your partitions:
+
+```text
+disks
+```
+
+![The four partitions, seen from inside](docs/images/disk.png)
+
 The line `Root` now says `hard disk (ext4), files are kept`. Test it. Write a file, then switch off:
 
 ```text
-write /root/note.txt this file stays
+write /home/mehmet/note.txt this file stays
 ```
 
 ```text
@@ -209,10 +224,33 @@ poweroff
 Start it again with the same command, `bash scripts/run.sh disk`, and read your file:
 
 ```text
-cat /root/note.txt
+cat /home/mehmet/note.txt
 ```
 
 **You should see** `this file stays`. You have an operating system that installs itself and keeps your files.
+
+### Try to break it
+
+You are `mehmet`, a normal user. Try to destroy a program:
+
+```text
+write /bin/hello broken
+```
+
+**You should see** `write: /bin/hello: Permission denied`. The kernel protects the system from your mistakes.
+
+There are two users, like on Ubuntu:
+
+| | `mehmet` | `root` |
+|---|---|---|
+| Prompt | `mehmet$` | `root#` |
+| May change | only files in `/home/mehmet` | everything |
+| Use it for | normal work | installing |
+| How to get there | at the start, or with `exit` | `su` |
+
+**A `#` in the prompt means: be careful, you are root.** Ubuntu does the same.
+
+Ubuntu asks for your password before you may do the work of root. Mehmet OS does not have passwords yet. So it protects you from mistakes, but not from other people.
 
 ---
 
@@ -222,7 +260,7 @@ This is what happens when it starts:
 
 ```mermaid
 flowchart LR
-    B["BIOS<br/>finds a disk"] --> G["GRUB<br/>shows the menu"] --> K["Kernel<br/>controls the PC"] --> I["/init<br/>your program"] --> P["mehmet#<br/>prompt"]
+    B["BIOS<br/>finds a disk"] --> G["GRUB<br/>shows the menu"] --> K["Kernel<br/>controls the PC"] --> I["/init<br/>your program"] --> P["mehmet$<br/>prompt"]
 ```
 
 Each of these pieces comes from a file in this folder. A good order to read them:
@@ -233,20 +271,38 @@ Each of these pieces comes from a file in this folder. A good order to read them
 | [init.c](applications/init/init.c) | PID 1 **and** the prompt | start at `main()`, at the bottom, and read up |
 | [initramfs.list](rootfs/initramfs.list) | the list of files in the live system | one line for each file |
 | [grub.cfg](iso/grub.cfg) | the menu of the ISO | `linux` loads the kernel, `initrd` loads the files |
-| [install.c](applications/installer/install.c) | the installer | the numbered messages: they are the steps |
+| [install.c](applications/installer/install.c) | the installer | the numbered messages: they are the steps. `set_part` makes a partition |
+| [fstab](rootfs/fstab) | the list of partitions to use at the start | one line for each partition |
+| [splash.c](applications/splash/splash.c) | the start screen | start at `main()`, at the bottom |
 | [installed.cfg](iso/installed.cfg) | the menu of the installed system | `root=` says which partition is `/` |
-| [build-rootfs.sh](scripts/build-rootfs.sh) | makes the files of the installed system | which files it copies |
+| [build-rootfs.sh](scripts/build-rootfs.sh) | makes the files of the installed system: one image for `/`, one for `/boot` | which files it copies |
 
 **There are two systems with the same programs.** This is the most important idea here:
 
 | | Live system | Installed system |
 |---|---|---|
 | Starts from | the ISO | the hard disk |
-| Files are in | memory | a partition on the disk |
+| Files are in | memory | the partitions `root` and `boot` |
 | Made by | `rootfs/initramfs.list` | `scripts/build-rootfs.sh` |
 | Files after power off | lost | kept |
 
 So a new program must be added in **both** places. You do that in step 10.
+
+**How does the start screen know what happens?** `init` does the work and `splash` draws. Between them is a **pipe**: what one program writes, the other one can read. In `init.c` it looks like this:
+
+```c
+say(percent, start ? "Mounting" : "Unmounting", where);
+```
+
+So the messages are real. Each one stays for at least half a second, because the work itself is too fast to read. More about this: [partitions](../tiny-linux/docs/10-disk-like-ubuntu.md) and [splash screen](../tiny-linux/docs/11-splash-screen.md).
+
+**Who protects the system?** The kernel does. Every process has a user number, and every file has an owner. Root is number 0. `init` starts as root, and gives up its rights before you can type:
+
+```c
+if (!root && (setgroups(0, NULL) || setgid(USER_ID) || setuid(USER_ID))) {
+```
+
+After `setuid()` there is no way back for this process. So another process stays root and waits. When you type `su` or `poweroff`, the shell ends and tells the waiting process what you want. Look for `session()` in `init.c`.
 
 **What about [boot.asm](bootloader/boot.asm)?** It is not a part of the system. It is an exercise that shows what happens *before* an operating system: a program of 512 bytes that the BIOS starts directly. Try it:
 
@@ -258,7 +314,9 @@ nasm -f bin bootloader/boot.asm -o build/boot.bin
 qemu-system-x86_64 -drive format=raw,file=build/boot.bin
 ```
 
-## Step 9: Make your first change
+## Step 9: Make it your own
+
+### Change the name of the user
 
 Open `init.c`:
 
@@ -266,13 +324,13 @@ Open `init.c`:
 nano applications/init/init.c
 ```
 
-Find this line (Ctrl+W searches):
+Find this line, near the top:
 
 ```c
-        printf("\nmehmet# ");
+#define USER     "mehmet"       /* the normal user. Change it to your name! */
 ```
 
-Change `mehmet#` to your own name, for example `sara#`. Save with Ctrl+O and Enter, and leave with Ctrl+X. Then build and start:
+Change `mehmet` to your own name, for example `sara`. Use small letters and no spaces. Save with Ctrl+O and Enter, and leave with Ctrl+X. Then build and start:
 
 ```bash
 bash scripts/build-iso.sh
@@ -282,9 +340,71 @@ bash scripts/build-iso.sh
 bash scripts/run.sh live
 ```
 
-**You should see** your own prompt. The kernel was not compiled again, so this took only seconds.
+**You should see** your own prompt, `sara$`. Your home folder is now `/home/sara`. The kernel was not compiled again, so this took only seconds.
 
-The system on the hard disk still has the old prompt. To update it, do [step 6](#step-6-install-it-on-a-hard-disk) again. That erases the files on the virtual disk.
+The system on the hard disk still has the old name. To update it, do [step 6](#step-6-install-it-on-a-hard-disk) again. That erases the files on the virtual disk.
+
+### Change the start screen
+
+Open `splash.c`:
+
+```bash
+nano applications/splash/splash.c
+```
+
+This line is near the top. Change the words between the quotes:
+
+```c
+#define TITLE   "MEHMET OS"
+```
+
+Use only English letters, numbers and signs: the title and the messages have no others.
+
+**The two lines under the title** can be in any language. They are Bangla now. The first one is the name, "Mehmet OS". The second one is smaller and means "Open source, Linux, simple, free". You find them at the top of `scripts/make-pictures.sh`:
+
+```bash
+NAME="মেহমেত ওএস"
+TAGLINE="ওপেন সোর্স  •  লিনাক্স  •  সহজ  •  স্বাধীন"
+LINE_FONT="Noto Sans Bengali"
+```
+
+A line that is too long is made smaller, so that it fits.
+
+For another language, choose a font that has its letters. For English, `DejaVu Sans` works.
+
+**The sign in the ring:** it is not a letter from a font. The program draws a line from corner to corner. The corners are in `sign`, a bit lower in the file:
+
+```c
+static const float sign[][2] = {
+    { -36,  36 },               /* M: start at the bottom left */
+    { -36, -34 },
+    {   0,  12 },
+    {  36, -34 },
+    {  36,  36 },
+};
+```
+
+The first number goes from left to right, the second one from top to bottom, and `0, 0` is the middle. Delete the third line and the last two, put `{  36,  36 },` and `{  36, -34 },` there, and you have an **N**.
+
+**The colours:** `WHITE`, `ICE`, `CYAN`, `BLUE` and `SHADE` are also near the top. `0x2F6BFF` means red `2F`, green `6B`, blue `FF`. The background has its own colours, in `scripts/make-pictures.sh`.
+
+Two rules help to choose good colours. Use only a few colours that are close to each other, for example deep blue, light blue and cyan. And keep the background much darker than everything on it: then the text is easy to read on every screen.
+
+**Your own picture behind it:** save any PNG picture as `iso/splash.png`. It is made a little darker, so that the white text is easy to read. To get the blue one back, delete the file.
+
+Build and start again, with the same two commands as above.
+
+### Try other screens
+
+The start screen fits every screen. Add a size to see it:
+
+```bash
+bash scripts/run.sh live 1920x1080
+```
+
+```bash
+bash scripts/run.sh live 1024x768
+```
 
 ## Step 10: Add your own program
 
@@ -315,7 +435,7 @@ int main(void)
 
 Now tell the project about it, in three files.
 
-**1. Compile it.** In `scripts/build-iso.sh`, add this line under the two other `gcc` lines:
+**1. Compile it.** In `scripts/build-iso.sh`, add this line under the three other `gcc` lines:
 
 ```bash
 gcc -static -O2 -Wall -o build/countdown applications/countdown/countdown.c
@@ -436,7 +556,7 @@ CONFIG_EPOLL=y
 CONFIG_EVENTFD=y
 ```
 
-Then do step 3 again, from the command with `tinyconfig` to the last one. After that, build and start as always.
+Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, build and start as always.
 
 ---
 
@@ -445,10 +565,18 @@ Then do step 3 again, from the command with `tinyconfig` to the last one. After 
 | You see | What to do |
 |---|---|
 | `No such file or directory` | You are probably in another folder. Go back to `mehmet-linux/distros/mehmet-os` |
-| `Missing file: build/vmlinuz` | The kernel is not there yet. Do the last command of step 3 |
+| `The kernel is not compiled yet` | Do step 3 |
+| `The source code of Linux is missing` | Do the first commands of step 3: download, unpack, short name |
+| `The program convert is missing` | A tool is missing. Do step 1 again |
+| `gen_init_cpio.c: No such file or directory` | The source code of Linux is missing. Do step 3 |
+| The screen stays blue, and there is no prompt | The kernel is an old one, without graphics. Do `bash scripts/build-kernel.sh`, then steps 4 and 6 |
+| `install: /dev/vda is too small` | The disk needs at least 300 MiB |
+| `Swap : 0 MiB` in the installed system | This is an old installation. Do step 6 again |
 | `ln: failed to create symbolic link ... File exists` | You did this before. Go on |
 | `countdown: command not found` | A line of step 10 is missing. Check all three files, then build again |
 | `runtime: epollcreate failed` | A Go program needs two more kernel options: see step 11 |
+| `install: only root can do this` | Type `su`, then try again |
+| `Permission denied` | You are the normal user. Write your files in `/home/mehmet`, or type `su` first |
 | `install: command not found` | You are in the installed system. Only the live system has the installer |
 | `install: /dev/vdb: Device or resource busy` | `vdb` is the ISO. Type `install vda` |
 | `Boot failed: not a bootable disk` | Nothing is installed on the virtual disk yet. Do step 6 |
@@ -459,7 +587,6 @@ Then do step 3 again, from the command with `tinyconfig` to the last one. After 
 
 ## What next?
 
-- **Improve Mehmet OS:** give it [partitions like Ubuntu](../tiny-linux/docs/10-disk-like-ubuntu.md), then a [splash screen](../tiny-linux/docs/11-splash-screen.md). These pages replace `init.c` and some other files, so keep a copy of your changes first.
 - **Type every file yourself:** follow the [Tiny Linux guide](../tiny-linux/README.md). Mehmet OS was made with it.
 - **Learn the details:** read the [Mehmet Linux lessons](../mehmet-linux/docs/00-setup.md).
 - **See the plan:** [TODO.md](../../TODO.md).
