@@ -9,5 +9,8 @@ file    /bin/hello               build/hello  0755  0 0
 file    /bin/install             build/install  0755  0 0
 dir     /etc                                  0755  0 0
 file    /bin/splash              build/splash   0755  0 0
-file    /etc/boot.raw            build/boot.raw 0644  0 0
-file    /etc/off.raw             build/off.raw  0644  0 0
+dir     /etc/splash                           0755  0 0
+file    /etc/splash/background.raw build/background.raw 0644  0 0
+file    /etc/splash/tagline.raw  build/tagline.raw 0644  0 0
+file    /etc/splash/bold.raw     build/bold.raw   0644  0 0
+file    /etc/splash/normal.raw   build/normal.raw 0644  0 0

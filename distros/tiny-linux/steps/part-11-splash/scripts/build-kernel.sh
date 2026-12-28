@@ -7,6 +7,12 @@ cd "$(dirname "$0")/.."    # go to the folder above scripts
 
 OUT=$PWD/linux-kernel-src/kernel
 
+if [ ! -f linux-kernel-src/linux/Makefile ]; then
+    echo "The source code of Linux is missing (linux-kernel-src/linux)."
+    echo "Download and unpack it first. The guide shows how."
+    exit 1
+fi
+
 echo "1. Making the configuration"
 make -C linux-kernel-src/linux O="$OUT" tinyconfig > /dev/null
 cat linux-kernel-src/my.config >> "$OUT/.config"

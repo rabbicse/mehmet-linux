@@ -17,6 +17,50 @@
 #include <sys/vfs.h>
 #include <sys/wait.h>
 
+/* ---- the splash screen ----
+ * /bin/splash draws it. We tell it what we are doing, through a pipe:
+ * what we write into pipe_in, it reads as its normal input. */
+static int pipe_out = -1, pipe_in = -1;
+static pid_t splash_pid;
+
+static void splash_start(const char *what)
+{
+    int p[2];
+
+    if (pipe(p) < 0)
+        return;
+    splash_pid = fork();
+    if (splash_pid == 0) {
+        dup2(p[0], 0);
+        close(p[0]);
+        close(p[1]);
+        execl("/bin/splash", "splash", what, NULL);
+        _exit(1);
+    }
+    /* We keep the reading end open too. Without a reader, a write would
+     * kill us, for example when /bin/splash is missing. */
+    pipe_out = p[0];
+    pipe_in  = p[1];
+}
+
+/* show a message and the progress: say(55, "Mounting", "/boot") */
+static void say(int percent, const char *text, const char *more)
+{
+    if (pipe_in >= 0)
+        dprintf(pipe_in, "%d %s%s%s\n", percent, text, *more ? " " : "", more);
+}
+
+/* no more messages: wait until the picture is finished */
+static void splash_end(void)
+{
+    if (pipe_in < 0)
+        return;
+    close(pipe_in);
+    close(pipe_out);
+    pipe_in = pipe_out = -1;
+    waitpid(splash_pid, NULL, 0);
+}
+
 /* Find a partition by its name in the GPT: "boot" -> "/dev/vda2".
  * The kernel lists every partition in /sys/class/block. */
 static int find_part(const char *label, char *dev, size_t size)
@@ -47,23 +91,31 @@ static void fstab(int start)
 {
     char line[256], what[64], where[64], type[16], dev[300];
     FILE *f = fopen("/etc/fstab", "r");
-    int bad;
+    int bad, percent = start ? 25 : 30;
 
     while (f && fgets(line, sizeof line, f)) {
         if (line[0] == '#' || sscanf(line, "%63s %63s %15s", what, where, type) != 3)
             continue;
         if (!strcmp(where, "/"))            /* the kernel did this one */
             continue;
+        percent += percent < 80 ? 25 : 0;
+        if (!strcmp(type, "swap"))
+            say(percent, start ? "Switching on" : "Switching off", "swap");
+        else
+            say(percent, start ? "Mounting" : "Unmounting", where);
         if (strncmp(what, "PARTLABEL=", 10) || !find_part(what + 10, dev, sizeof dev)) {
             printf("fstab: cannot find %s\n", what);
+            say(percent, "Cannot find", what);
             continue;
         }
         if (!strcmp(type, "swap"))
             bad = start ? swapon(dev, 0) : swapoff(dev);
         else
             bad = start ? mount(dev, where, type, 0, NULL) : umount(where);
-        if (bad)
+        if (bad) {
             printf("fstab: %s: %s\n", what, strerror(errno));
+            say(percent, "Problem with", what);
+        }
     }
     if (f) fclose(f);
 }
@@ -154,26 +206,15 @@ static void write_file(char **arg, int n)
     sync();                     /* put it on the disk now, not later */
 }
 
-/* Start /bin/splash and go on at once. It returns the number of the new
- * process, so the caller can wait for it later. */
-static pid_t splash(const char *what)
-{
-    pid_t pid = fork();
-
-    if (pid == 0) {
-        execl("/bin/splash", "splash", what, NULL);
-        _exit(1);
-    }
-    return pid;
-}
-
 static void power(int how)
 {
-    pid_t pid = splash("off");  /* the picture is there while we work */
-
+    splash_start("off");        /* the picture is there while we work */
+    say(20, "Saving your files", "");
+    sync();
     fstab(0);                   /* swap off, unmount /boot */
-    waitpid(pid, NULL, 0);
-    sync();                     /* save everything, then lock "/" */
+    say(100, how == RB_AUTOBOOT ? "Restarting ..." : "Goodbye!", "");
+    splash_end();
+    sync();                     /* save the rest, then lock "/" */
     mount(NULL, "/", NULL, MS_REMOUNT | MS_RDONLY, NULL);
     reboot(how);
 }
@@ -249,9 +290,17 @@ int main(void)
     mount("sys",  "/sys",  "sysfs",    0, NULL);
 
     /* the picture and the real work, both at the same time */
-    pid_t pid = splash("boot");
-    fstab(1);
-    waitpid(pid, NULL, 0);
+    struct utsname u;
+    uname(&u);
+    splash_start("boot");
+    say(20, "Started Linux", u.release);
+    if (access("/etc/fstab", R_OK) == 0)
+        fstab(1);
+    else
+        say(60, "Live system: running from memory", "");
+    say(90, "Starting the prompt", "");
+    say(100, "Welcome!", "");
+    splash_end();
 
     for (int i = 0; i < 2; i++)
         if (fork() == 0)

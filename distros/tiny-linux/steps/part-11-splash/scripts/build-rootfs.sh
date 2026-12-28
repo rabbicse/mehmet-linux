@@ -17,7 +17,8 @@ cp build/init build/rootfs/init
 cp build/hello build/rootfs/bin/hello
 cp build/splash build/rootfs/bin/splash
 cp rootfs/fstab build/rootfs/etc/fstab
-cp build/boot.raw build/off.raw build/rootfs/etc/
+mkdir build/rootfs/etc/splash
+cp build/background.raw build/tagline.raw build/bold.raw build/normal.raw build/rootfs/etc/splash/
 
 echo "3. Filling /boot with the kernel and GRUB"
 cp build/vmlinuz build/bootfs/vmlinuz

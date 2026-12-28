@@ -5,8 +5,20 @@
 set -e                     # stop at the first error
 cd "$(dirname "$0")/.."    # go to the folder above scripts
 
-# Stop with a clear message if a file is missing.
-for f in build/vmlinuz iso/grub.cfg iso/installed.cfg iso/early.cfg rootfs/fstab; do
+# Stop with a clear message if something is missing.
+if [ ! -f build/vmlinuz ]; then
+    echo "The kernel is not compiled yet (build/vmlinuz is missing)."
+    echo "Do this first: bash scripts/build-kernel.sh"
+    exit 1
+fi
+for t in convert; do
+    if ! command -v $t > /dev/null; then
+        echo "The program $t is missing."
+        echo "Do this first: sudo apt install -y imagemagick"
+        exit 1
+    fi
+done
+for f in iso/grub.cfg iso/installed.cfg iso/early.cfg rootfs/fstab; do
     if [ ! -f "$f" ]; then
         echo "Missing file: $f"
         exit 1
@@ -16,7 +28,7 @@ done
 echo "=== Programs ==="
 gcc -static -O2 -Wall -o build/hello applications/hello/hello.c
 gcc -static -O2 -Wall -o build/install applications/installer/install.c
-gcc -static -O2 -Wall -o build/splash applications/splash/splash.c
+gcc -static -O2 -Wall -o build/splash applications/splash/splash.c -lm
 
 echo "=== Pictures ==="
 bash scripts/make-pictures.sh
