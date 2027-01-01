@@ -4,6 +4,8 @@
 
 ![Your own start screen](images/01-cover.png)
 
+*Your own start screen*
+
 Your computer starts. A logo appears, a small ring turns, and after a moment, the login screen is there.
 
 **Is the ring turning because something happens? Or does it only turn so that you stay calm?**
@@ -16,6 +18,8 @@ Today, we build a start screen that tells the truth. By the end of this part, yo
 - the same screen again when you **switch off**
 
 ![The start screen of Linux by Hand](images/02-splash.gif)
+
+*The start screen of Linux by Hand*
 
 This is the last part of the series. You need the folder `~/my-linux` from Part 5, and about 45 minutes. New here? Start with [Part 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3).
 
@@ -32,6 +36,8 @@ And here is the beautiful idea: Linux shows the whole screen as **one file**, `/
 The screen should show real messages. But the program that draws does not know what the system is doing. Our `init` knows it. So the two must talk to each other, and for that, Linux has something that you use every day: the **pipe**. In `ls | less`, the first program writes, and the second one reads. We do the same.
 
 ![init does the work and sends messages, splash draws them](images/03-pipe.png)
+
+*init does the work and sends messages, splash draws them*
 
 A message is one line of text, for example `50 Starting boot`. The number is the progress in percent. The rest is the text for the screen.
 
@@ -451,6 +457,8 @@ poweroff
 ```
 
 ![The same screen when you switch off](images/04-power-off.png)
+
+*The same screen when you switch off*
 
 **These messages are real.** `init` sends each one just before it does the work. If one step hangs, the ring stops at its message, and you know where to look.
 

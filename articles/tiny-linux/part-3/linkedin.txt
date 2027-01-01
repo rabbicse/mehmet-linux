@@ -1,0 +1,20 @@
+Do you need C to run programs on your own operating system?
+The kernel does not care. It has never heard of Go, Rust or Python. It loads a file and jumps to the first instruction.
+⠀
+Part 3 of my series "Linux by Hand" is out. Our small Linux could already listen. Now it speaks four languages.
+⠀
+In Part 3, you will:
+🔹 Write the same small app in C, Go, Rust and Python
+🔹 Run all four from your own prompt
+🔹 Find out what a program really needs: files and kernel features
+🔹 Put a working Python prompt inside your Linux
+🔹 Compare the sizes, from 719 KB in C to 27 MB in Python
+⠀
+Everything runs in a virtual machine, so your PC is safe. You need the folder from Part 2 and about 45 minutes.
+Next in the series: a live USB stick, an installer and a splash screen.
+⠀
+👉 Read Part 3: https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35
+⠀
+Which language would you run on your own Linux? Tell me in the comments. 👇
+⠀
+#Linux #OperatingSystems #Golang #RustLang #Python

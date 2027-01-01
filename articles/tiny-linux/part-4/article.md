@@ -4,6 +4,8 @@
 
 ![Your own Linux on a USB stick](images/01-cover.png)
 
+*Your own Linux on a USB stick*
+
 When you install Ubuntu, you download one file, write it to a USB stick, and start a computer from it.
 
 **What is inside that file?** And why can a computer start from a stick, although it knows nothing about Linux?
@@ -28,6 +30,8 @@ You also saw the problem of every bootloader. The BIOS loads only 512 bytes, and
 Now we use it. An **ISO file** is an exact copy of a CD. Ours will contain all four runners:
 
 ![What is inside our ISO file](images/02-inside-the-iso.png)
+
+*What is inside our ISO file*
 
 And it knows a trick. The first 512 bytes of the file are a **boot sector**, like the one you wrote in Part 1. A CD does not need one there, but a disk and a USB stick do. So the same file works as a CD, as a disk and as a USB stick. This is called a **hybrid** ISO, and the ISO of Ubuntu is one, too.
 
@@ -156,6 +160,8 @@ qemu-system-x86_64 -m 512M -cdrom linux-by-hand.iso
 
 ![GRUB shows your own menu](images/03-grub-menu.png)
 
+*GRUB shows your own menu*
+
 **That is your own boot menu.** Press Enter, or wait five seconds. Then your prompt from Part 2 appears.
 
 **⌨️ Type in Linux by Hand:**
@@ -188,6 +194,8 @@ poweroff
 ```
 
 ![Started from a USB stick, and typed on a USB keyboard](images/04-usb.png)
+
+*Started from a USB stick, and typed on a USB keyboard*
 
 Every letter came through your new USB driver. The last command shows what the kernel found on the USB ports. In my list, `1-1` and `2-2` are the stick and the keyboard.
 

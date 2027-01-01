@@ -4,6 +4,8 @@
 
 ![Where this series is going: your own Linux, waiting for your command](images/01-cover.png)
 
+*Where this series is going: your own Linux, waiting for your command*
+
 You press the power button. A few seconds later, you see a login screen.
 
 **What happened in between?**
@@ -21,6 +23,8 @@ Here is a preview of the result. A PC starts, and the first thing Linux runs is 
 
 ![Preview: the PC starts, and your own program speaks first](images/01b-preview.gif)
 
+*Preview: the PC starts, and your own program speaks first*
+
 You need a little C, a terminal, and about an hour. Part of that hour is waiting for the kernel to compile.
 
 **Is it safe?** Yes. Everything runs inside QEMU, a program that pretends to be a whole PC. Your real disk and your real system are never touched.
@@ -30,6 +34,8 @@ You need a little C, a terminal, and about an hour. Part of that hour is waiting
 Starting a computer is a relay race. Each runner does one small job, then passes the baton to the next one.
 
 ![Four runners start a computer. Today, you build the last two](images/02-boot-chain.png)
+
+*Four runners start a computer. Today, you build the last two*
 
 1. **The BIOS** is a small program inside the PC. It wakes up first and looks for a disk to start from.
 2. **The bootloader** is a small program on that disk. It loads the kernel into memory.
@@ -157,6 +163,8 @@ qemu-system-x86_64 -drive format=raw,file=boot.bin
 
 ![A PC running 512 bytes of my own code, and nothing else](images/03-boot-sector.png)
 
+*A PC running 512 bytes of my own code, and nothing else*
+
 **There is no Linux here, no Windows, no files. Only a CPU and your 512 bytes.** Close the window when you have enjoyed it long enough. The terminal waits until you do.
 
 Do you want to see the magic bytes? Look at the end of the file. The last four characters of the numbers are `55aa`.
@@ -178,6 +186,8 @@ There is a problem. Our kernel will be about 2,500 times bigger than a boot sect
 GRUB, the bootloader of Ubuntu, solves this with a trick: **it starts itself in two stages.**
 
 ![How GRUB starts Linux from a disk, in the classic BIOS way](images/04-grub.png)
+
+*How GRUB starts Linux from a disk, in the classic BIOS way*
 
 - **Stage 1** is a boot sector, like yours. It is exactly 512 bytes and ends with `55 AA`. It only knows where on the disk the rest of GRUB is, loads it, and jumps to it.
 - **Stage 2** has more space, so it can do more. It understands file systems, so it can open files by name. It shows the menu that you may know from Ubuntu.
@@ -351,6 +361,8 @@ qemu-system-x86_64 -kernel vmlinuz -initrd initramfs.gz -append quiet
 
 ![My own program, running as process number 1](images/05-first-init.png)
 
+*My own program, running as process number 1*
+
 **You are process number 1.** On your Ubuntu, that place belongs to systemd. Here, it belongs to about ten lines of C that you typed.
 
 Do you see the line `Booting from ROM...`? That is QEMU playing the bootloader. In Step 2, the same line said `Booting from Hard Disk...`, because the BIOS was starting your own boot sector.
@@ -374,6 +386,8 @@ qemu-system-x86_64 -kernel vmlinuz -initrd initramfs.gz -append quiet
 After five seconds, you get this:
 
 ![Kernel panic: PID 1 ended](images/06-kernel-panic.png)
+
+*Kernel panic: PID 1 ended*
 
 **A kernel panic!** Our program ended, and PID 1 must never end. Without it, nobody is left to run the system, so the kernel stops everything.
 
@@ -421,9 +435,13 @@ This is where we are going. In Part 5, you type `install vda`, and Linux by Hand
 
 ![Linux by Hand installs itself on a virtual hard disk](images/07-installer.png)
 
+*Linux by Hand installs itself on a virtual hard disk*
+
 After that, it starts from its own disk, without the ISO. Write a file, switch off, start again, and the file is still there:
 
 ![Started from its own disk, and the file is still there](images/08-own-disk.png)
+
+*Started from its own disk, and the file is still there*
 
 On these two screens, the system calls itself "Mehmet Linux". That is the name of my whole project on GitHub. In your own copy, you can write any name you like.
 

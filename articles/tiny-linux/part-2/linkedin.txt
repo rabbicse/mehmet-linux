@@ -1,0 +1,20 @@
+Who is listening when you type "ls" and press Enter?
+It is not the kernel. On Ubuntu, it is a program called bash. On my virtual PC, it is a small shell that I wrote myself in C.
+⠀
+Part 2 of my series "Linux by Hand" is out. Our small Linux could already speak. Now it can listen.
+⠀
+In Part 2, you will:
+🔹 Write your own shell, a prompt that waits for your commands
+🔹 See how Linux starts a program with fork() and exec
+🔹 Write your own ls program, plus cat and poweroff
+🔹 Build everything with one script
+🔹 Find out why cd can never be a normal program
+⠀
+Everything runs in a virtual machine, so your PC is safe. You need a little C and the folder from Part 1. No need to compile the kernel again.
+Next in the series: apps in Go, Rust and Python, a live USB stick, an installer and a splash screen.
+⠀
+👉 Read Part 2: https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a
+⠀
+What command would you add to your own shell? Tell me in the comments. 👇
+⠀
+#Linux #OperatingSystems #CProgramming #OpenSource #SoftwareEngineering

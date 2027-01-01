@@ -4,6 +4,8 @@
 
 ![Your own Linux gets its own disk](images/01-cover.png)
 
+*Your own Linux gets its own disk*
+
 "Install now." You click the button, a bar moves, and some minutes later you have a new system.
 
 **What did the installer do in that time?** It feels like a complicated secret. But an installer has only two jobs: it divides the disk, and it copies files.
@@ -27,6 +29,8 @@ A new disk is only a long row of small boxes. Each box is a **sector** of 512 by
 The first step is to divide the disk into **partitions**. A table at the beginning of the disk says where each one starts and ends. Old PCs used a table from 1983, the MBR. Ubuntu uses its successor, the **GPT**, and so do we.
 
 ![The disk that your installer makes](images/02-disk-layout.png)
+
+*The disk that your installer makes*
 
 Why four partitions, and not just one?
 
@@ -601,6 +605,7 @@ mkdir -p system/bin system/dev system/proc system/sys system/root system/boot
 echo "1. Compiling the programs"
 gcc -static -O2 -s -Wall -o system/init init.c disks.c
 gcc -static -O2 -s -Wall -o system/bin/install install.c
+gcc -static -O2 -s -Wall -o system/bin/ls ls.c
 gcc -static -O2 -s -Wall -o system/bin/hello hello.c
 CGO_ENABLED=0 go build -ldflags="-s -w" -o system/bin/hello-go hello.go
 rustc -O -C target-feature=+crt-static -C strip=symbols -o system/bin/hello-rust hello.rs
@@ -698,6 +703,8 @@ disks
 
 ![Your own installer at work](images/03-install.png)
 
+*Your own installer at work*
+
 **You just did what the button "Install now" does.** The empty disk has four partitions now, and each of them has its name.
 
 **⌨️ Type in Linux by Hand:**
@@ -743,6 +750,8 @@ poweroff
 ```
 
 ![The file is still there after a restart](images/04-still-here.png)
+
+*The file is still there after a restart*
 
 **It remembers.** In Part 2, the same file was gone after every start. Now you have a complete operating system: it starts by itself, it has its own programs, and it keeps your files.
 

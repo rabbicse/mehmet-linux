@@ -1,8 +1,10 @@
 # Linux by Hand, Part 2: A Prompt That Listens
 
-### Write your own shell in about 130 lines of C, with `ls`, `cat` and `poweroff`. Then find out why `cd` can never be a normal program.
+### Write your own shell in C, with `cat` and `poweroff`, and your own `ls` program. Then find out why `cd` can never be a normal program.
 
 ![Your own commands, on your own prompt](images/01-cover.png)
+
+*Your own commands, on your own prompt*
 
 You type `ls` and press Enter. A list of files appears.
 
@@ -13,13 +15,15 @@ Not the kernel. The kernel has no prompt, and it has never heard of `ls`. A norm
 In [Part 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3), our small Linux started, said hello, and switched itself off. It could speak, but it could not listen. By the end of this part, you will have:
 
 - a **prompt** that waits for your commands
-- your own **`ls`**, **`cat`** and **`poweroff`**
-- a second program that your prompt can start, like a real system
+- your own **`cat`** and **`poweroff`**
+- your own **`ls`** and a `hello` program, which your prompt starts like a real system
 - one script that builds everything
 
 Here is the result:
 
 ![My own prompt, with my own commands](images/02-prompt.png)
+
+*My own prompt, with my own commands*
 
 You need the folder `~/my-linux` from Part 1, and about 30 minutes. **You don't need to compile the kernel again.** The one from Part 1 can already do everything we need today.
 
@@ -43,6 +47,8 @@ So the shell first copies itself, and then the copy turns into the program you a
 
 ![How a shell starts a program: copy, replace, wait](images/03-fork-exec.png)
 
+*How a shell starts a program: copy, replace, wait*
+
 This is how almost every program on your Ubuntu starts, too. It is also why every process has a **parent**: the one that made the copy.
 
 ## What you build today
@@ -52,11 +58,12 @@ Everything happens in the same folder as before. If your terminal is new, type `
 ```
 my-linux/
 ├── init.c               you replace this   (Step 1)
-├── hello.c              you type this      (Step 2)
-├── files.list           you replace this   (Step 3)
-├── build.sh             you type this      (Step 3)
+├── ls.c                 you type this      (Step 2)
+├── hello.c              you type this      (Step 3)
+├── files.list           you replace this   (Step 4)
+├── build.sh             you type this      (Step 4)
 ├── init                 the prompt, compiled
-├── hello                the second program, compiled
+├── ls, hello            the two programs, compiled
 ├── initramfs.gz         your packed system
 └── ...                  the other files from Part 1
 ```
@@ -78,7 +85,6 @@ In Part 1, process number 1 was about ten lines. This one is longer, but it is m
 
 ```
 /* init.c: process number 1, and the prompt of Linux by Hand */
-#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -101,23 +107,6 @@ static void info(void)
     printf("Memory : %lu MB, %lu MB free\n",
            mem.totalram * mem.mem_unit >> 20, mem.freeram * mem.mem_unit >> 20);
     printf("Running: for %ld seconds\n", mem.uptime);
-}
-
-/* ls FOLDER: print the names in a folder */
-static void ls(const char *path)
-{
-    DIR *folder = opendir(path);
-    struct dirent *entry;
-
-    if (!folder) {
-        printf("ls: %s: %s\n", path, strerror(errno));
-        return;
-    }
-    while ((entry = readdir(folder)))
-        if (entry->d_name[0] != '.')        /* names with a dot are hidden */
-            printf("%s  ", entry->d_name);
-    printf("\n");
-    closedir(folder);
 }
 
 /* cat FILE: print a file, letter by letter */
@@ -200,12 +189,10 @@ int main(void)
 
         /* 3. do what the first word says */
         if (!strcmp(word[0], "help"))
-            printf("Commands: info, ls, cat, write, reboot, poweroff\n"
+            printf("Commands: info, cat, write, reboot, poweroff\n"
                    "Programs: type ls /bin to see them\n");
         else if (!strcmp(word[0], "info"))
             info();
-        else if (!strcmp(word[0], "ls"))
-            ls(count > 1 ? word[1] : "/");
         else if (!strcmp(word[0], "cat") && count > 1)
             cat(word[1]);
         else if (!strcmp(word[0], "write") && count > 2)
@@ -237,13 +224,93 @@ Do you remember the kernel panic from Part 1? **PID 1 must never end.** That is 
 
 The two lines with `setsid` and `TIOCSCTTY` give the keyboard to the new program. Because of them, Ctrl+C stops the program and not your shell.
 
-### The commands, in `ls`, `cat` and `write_file`
+### The commands, in `cat` and `write_file`
 
-Each one is just a few lines. `ls` opens a folder and prints one name after the other. `cat` opens a file and prints one letter after the other. The famous commands have many more options, but this is their heart.
+Each one is just a few lines. `cat` opens a file and prints one letter after the other. `write` puts your words into a file. The famous commands have many more options, but this is their heart.
 
-## Step 2: Write a second program
+## Step 2: Write your own `ls`
 
-A shell needs something to start. This program says who it is, counts down, and ends.
+The shell can do some things by itself. But most commands on Linux are **programs**: files that the shell starts. Our first one is `ls`, which shows what is in a folder.
+
+**📄 New file: `~/my-linux/ls.c`**
+
+```
+/* ls.c: show what is in a folder.    ls [-a] [-l] [FOLDER] */
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+static int all, details;                    /* the options -a and -l */
+
+/* print one name */
+static void show(const char *path, const char *name)
+{
+    struct stat file;
+
+    if (lstat(path, &file)) {               /* ask the kernel about it */
+        printf("ls: %s: %s\n", path, strerror(errno));
+        return;
+    }
+    if (details) {                          /* what it is, rights, size */
+        putchar(S_ISDIR(file.st_mode) ? 'd' : S_ISLNK(file.st_mode) ? 'l' : '-');
+        for (int i = 0; i < 9; i++)
+            putchar(file.st_mode & (0400 >> i) ? "rwx"[i % 3] : '-');
+        printf(" %10lld  ", (long long)file.st_size);
+    }
+    printf("%s%s%s", name, S_ISDIR(file.st_mode) ? "/" : "", details ? "\n" : "  ");
+}
+
+int main(int argc, char **argv)
+{
+    struct dirent **list;
+    char path[4096];
+    int option, count;
+
+    while ((option = getopt(argc, argv, "al")) != -1) {
+        if (option == 'a')
+            all = 1;
+        else if (option == 'l')
+            details = 1;
+        else
+            return 1;                       /* an option that we don't know */
+    }
+    const char *folder = optind < argc ? argv[optind] : ".";    /* "." = here */
+
+    count = scandir(folder, &list, NULL, alphasort);    /* all names, sorted */
+    if (count < 0 && errno == ENOTDIR)
+        show(folder, folder);               /* it is a file, not a folder */
+    else if (count < 0) {
+        printf("ls: %s: %s\n", folder, strerror(errno));
+        return 1;
+    }
+    for (int i = 0; i < count; i++) {
+        if (list[i]->d_name[0] == '.' && !all)
+            continue;                       /* names with a dot are hidden */
+        snprintf(path, sizeof path, "%s/%s", folder, list[i]->d_name);
+        show(path, list[i]->d_name);
+    }
+    if (!details)
+        printf("\n");
+    return 0;
+}
+```
+
+Read `main` first:
+
+- **The options.** `getopt` reads `-a`, `-l` or both (`-al`). `-a` also shows hidden names, and `-l` shows one name per line, with its details.
+- **The folder.** Without a name, `ls` takes `"."`, which means: the folder that you are in.
+- **The names.** `scandir` reads all names in the folder, and sorts them.
+
+Then `show` prints one name. It asks the kernel about the file with `lstat`. A folder gets a `/` at the end, so you can see at once what is a folder and what is a file.
+
+In the details, a `d` means folder, and `l` means link. Then come the rights: **r**ead, **w**rite and e**x**ecute, three letters for the owner, three for the group, and three for everyone else. The number is the size in bytes.
+
+## Step 3: Write a second program
+
+This one is much smaller. It says who it is, counts down, and ends.
 
 **📄 New file: `~/my-linux/hello.c`**
 
@@ -266,9 +333,9 @@ int main(void)
 
 Note the `return 0` at the end. This program **may** end, because it is not PID 1. Its parent is waiting for it.
 
-## Step 3: One script to build everything
+## Step 4: One script to build everything
 
-The new system has one more folder, `/bin`, and one more program in it.
+The new system has one more folder, `/bin`, with two programs in it.
 
 **♻️ Replace the file: `~/my-linux/files.list`**
 
@@ -277,6 +344,7 @@ dir   /dev                   0755 0 0
 nod   /dev/console           0600 0 0 c 5 1
 dir   /bin                   0755 0 0
 file  /init           init   0755 0 0
+file  /bin/ls         ls     0755 0 0
 file  /bin/hello      hello  0755 0 0
 ```
 
@@ -291,6 +359,7 @@ set -e                  # stop at the first error
 cd ~/my-linux
 
 gcc -static -O2 -Wall -o init init.c
+gcc -static -O2 -Wall -o ls ls.c
 gcc -static -O2 -Wall -o hello hello.c
 ./gen_init_cpio files.list | gzip > initramfs.gz
 
@@ -309,9 +378,9 @@ bash build.sh
 
 You should see `Done!`, and nothing else. If you see an error, it names the file and the line. Compare that line with the article.
 
-**✅ New in your folder:** `hello.c`, `hello` and `build.sh`.
+**✅ New in your folder:** `ls.c`, `ls`, `hello.c`, `hello` and `build.sh`.
 
-## Step 4: Talk to your Linux
+## Step 5: Talk to your Linux
 
 This is the same start command as in Part 1.
 
@@ -327,14 +396,17 @@ After a few seconds, there it is: a `#`, and a cursor that waits for **you**. Cl
 
 ```
 help
-ls /
+ls
+ls -l /bin
 info
 hello
 ```
 
 ![hello runs as a child of process number 1](images/04-hello.png)
 
-`ls /` shows one folder that is not in our list: `root`. The kernel always makes it by itself.
+*hello runs as a child of process number 1*
+
+`ls` shows the folder `/`, the top of all folders. It has one folder that is not in our list: `root`. The kernel always makes it by itself.
 
 Look at the line of `hello`. It has its own process number, and it was **started by process 1**. That is you! Your shell made a copy of itself, and the copy became `hello`.
 
@@ -345,7 +417,7 @@ Now make a file, and read it.
 ```
 write /note.txt my first file
 cat /note.txt
-ls /
+ls -l
 ```
 
 Your file is in the list. Now type a word that does not exist, and then switch the computer off, with your own command.
@@ -382,10 +454,10 @@ poweroff
 
 On our system, there are two kinds of commands:
 
-- **Built into the shell:** `ls`, `cat` and `poweroff` are functions inside `init.c`.
-- **Programs:** `hello` is its own file in `/bin`.
+- **Built into the shell:** `cat` and `poweroff` are functions inside `init.c`.
+- **Programs:** `ls` and `hello` are their own files in `/bin`.
 
-On Ubuntu, `ls` and `cat` are programs. They could be programs here, too. I put them into the shell because it saves files and typing.
+On Ubuntu, `cat` is a program, too. It could be one here. I put it into the shell because it saves files and typing.
 
 But one famous command **must** be built in, on every system: `cd`, which changes the current folder.
 
@@ -397,7 +469,7 @@ So the shell must do it alone, without `fork`. If someone asks you in an intervi
 
 - **Nothing happens when you type:** click into the QEMU window first.
 - **The mouse is stuck in the window:** press Ctrl+Alt+G.
-- **`hello: command not found`:** the program is not in your system. Check the last line of `files.list`, and run `bash build.sh` again.
+- **`ls: command not found` or `hello: command not found`:** the program is not in your system. Check the last two lines of `files.list`, and run `bash build.sh` again.
 - **The old text from Part 1 appears:** you did not build again. Run `bash build.sh`.
 - **`Attempted to kill init!`:** your `main` has ended. Check that the `for (;;)` loop is complete.
 - **You cannot paste into the QEMU window:** that is normal. It is a real screen with a real keyboard, so you have to type.
@@ -411,7 +483,7 @@ So the shell must do it alone, without `fork`. If someone asks you in an intervi
 
 ## Your turn: add `cd`
 
-You know now why it must be built in. So build it in! You need the C function `chdir("/folder")`, two more lines in `main`, and a small change in `ls`, so that it shows the current folder (its name is `"."`) and not always `/`.
+You know now why it must be built in. So build it in! You need the C function `chdir("/folder")` and two more lines in `main`. Your `ls` needs no change: a program starts in the folder of its parent, so it shows the new folder by itself.
 
 **Write your two lines in the comments,** or the name of another command that you added. I would like to see what your prompt can do.
 

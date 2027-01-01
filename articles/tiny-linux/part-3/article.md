@@ -4,13 +4,15 @@
 
 ![The same app in Go, Rust and Python, on your own prompt](images/01-cover.png)
 
+*The same app in Go, Rust and Python, on your own prompt*
+
 "To write an operating system, you must know C."
 
 You have probably heard this. For the kernel, it is mostly true. **But for the programs that run on it, the kernel does not care at all.** It has no idea what Go, Rust or Python is. It opens a file, puts it into memory, and jumps to the first instruction.
 
 So why can't you simply copy a Python script to a new system and start it? What does a program really need? Today, we find out by trying it on a system where **nothing** is prepared.
 
-In [Part 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3), we wrote process number 1. In Part 2, it became a prompt that starts other programs. By the end of this part, you will have:
+In [Part 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3), we wrote process number 1. In [Part 2](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a), it became a prompt that starts other programs. By the end of this part, you will have:
 
 - the same app in **C, Go, Rust and Python**, all on your own Linux
 - a working **Python prompt** inside your system
@@ -30,6 +32,8 @@ There are two ways out. You can put the libraries **into** the program. That is 
 **2. Kernel features.** A program asks the kernel for help with **system calls**: open a file, start a process, wait for a second. Our kernel is tiny, because we switched almost everything off. If a program asks for something that is not there, the kernel says no, and the program stops.
 
 ![What each app brings with it](images/02-what-they-need.png)
+
+*What each app brings with it*
 
 - **C** is happy with almost nothing.
 - **Rust** is like C. Its library is built in.
@@ -304,6 +308,7 @@ mkdir -p system/bin system/dev system/proc system/sys system/root
 
 echo "1. Compiling the programs"
 gcc -static -O2 -s -Wall -o system/init init.c
+gcc -static -O2 -s -Wall -o system/bin/ls ls.c
 gcc -static -O2 -s -Wall -o system/bin/hello hello.c
 CGO_ENABLED=0 go build -ldflags="-s -w" -o system/bin/hello-go hello.go
 rustc -O -C target-feature=+crt-static -C strip=symbols -o system/bin/hello-rust hello.rs
@@ -357,6 +362,8 @@ hello-py
 
 ![The same app in Go, Rust and Python, right after the C version](images/03-four-apps.png)
 
+*The same app in Go, Rust and Python, right after the C version*
+
 **Four languages, one kernel, one prompt.** And your shell from Part 2 did not change for this. It says `fork` and `execv`, and the kernel does the rest.
 
 Look at the process numbers. In my picture, `hello-go` is number 24, but the next app is number 27. What happened to 25 and 26? They are helpers of the Go runtime. It started them next to your code, and on Linux, each of them gets its own number. You did not write them, but now you can see them.
@@ -380,6 +387,8 @@ exit()
 ```
 
 ![Python runs on a system that you built yourself](images/04-python.png)
+
+*Python runs on a system that you built yourself*
 
 `os.uname()` asks the kernel for its version, and there is the name we chose in Part 1: `linux-by-hand`. The last command reads `/proc/uptime`, a file that is not on any disk. The kernel makes it up when you ask. It says for how many seconds the computer is running.
 
@@ -405,6 +414,8 @@ du -sh system/usr
 These are the numbers on my PC:
 
 ![The size of the same app in four languages](images/05-sizes.png)
+
+*The size of the same app in four languages*
 
 - **C: 719 KB.** The smallest one. Almost all of it is the C library.
 - **Rust: 1.4 MB.** About twice as much as C.
