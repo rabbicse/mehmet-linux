@@ -19,16 +19,25 @@ ISO    = build/mehmet-os-amd64.iso
 # > how to make it        ($@ = the target, $< = the first file)
 iso: $(ISO)
 
-build/init: applications/init/init.c
-> gcc -static -O2 -Wall -o $@ $<
-build/hello: applications/hello/hello.c
+# The colours: make iso THEME=purple
+# The script runs every time, but writes theme.h only when it changed.
+build/theme.h: FORCE
+> bash scripts/make-theme.sh $(THEME)
+FORCE:
+
+build/init: applications/init/init.c build/theme.h
+> gcc -static -O2 -Wall -Ibuild -o $@ $<
+# all four hello programs. The script leaves out a language without a compiler.
+build/hello: scripts/build-hello.sh $(wildcard applications/hello/hello.*)
+> bash scripts/build-hello.sh
+build/ls: applications/ls/ls.c
 > gcc -static -O2 -Wall -o $@ $<
 build/live: applications/live/live.c
 > gcc -static -O2 -Wall -o $@ $<
 build/install: applications/installer/install.c
 > gcc -static -O2 -Wall -o $@ $<
-build/splash: applications/splash/splash.c
-> gcc -static -O2 -Wall -o $@ $< -lm
+build/splash: applications/splash/splash.c build/theme.h
+> gcc -static -O2 -Wall -Ibuild -o $@ $< -lm
 build/gen_init_cpio: $(KSRC)/scripts/gen_init_cpio.c
 > gcc -O2 -o $@ $<
 
@@ -37,7 +46,7 @@ build/vmlinuz: linux-kernel-src/my.config
 
 # The script makes all pictures. normal.raw is the last one, so when it is
 # there, the others are there too.
-build/normal.raw: scripts/make-pictures.sh $(wildcard iso/splash.png)
+build/normal.raw: scripts/make-pictures.sh build/theme.h $(wildcard iso/splash.png)
 > bash scripts/make-pictures.sh
 
 # the first step of the live system
@@ -47,7 +56,7 @@ build/iso/boot/initramfs.gz: rootfs/initramfs.list build/live build/install buil
 
 # The system, for the ISO and for the hard disk. The script makes three
 # files. bootfs.img is the last one.
-build/iso/install/bootfs.img: scripts/build-rootfs.sh build/init build/hello build/splash build/normal.raw build/vmlinuz rootfs/fstab iso/installed.cfg
+build/iso/install/bootfs.img: scripts/build-rootfs.sh scripts/copy-python.sh build/init build/hello build/ls build/splash build/normal.raw build/vmlinuz rootfs/fstab iso/installed.cfg
 > bash scripts/build-rootfs.sh
 
 build/iso/install/core.img: iso/early.cfg
@@ -77,4 +86,4 @@ disk-run:
 
 # delete what can be made again, but not the kernel and not your disk
 clean:
-> rm -rf build/iso build/rootfs build/bootfs build/init build/live build/hello build/install build/splash build/gen_init_cpio build/initramfs.gz build/*.raw build/*.png $(ISO)
+> rm -rf build/iso build/rootfs build/bootfs build/init build/live build/hello build/hello-go build/hello-rust build/hello-py build/ls build/install build/splash build/gen_init_cpio build/initramfs.gz build/*.raw build/*.png build/theme.h build/theme-name $(ISO)

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build everything and put it in build/mehmet-os-amd64.iso.
 # Run it after ANY change (only the kernel is not compiled here).
+# Add a theme to choose other colours: bash scripts/build-iso.sh purple
 
 set -e                     # stop at the first error
 cd "$(dirname "$0")/.."    # go to the folder above scripts
@@ -25,10 +26,14 @@ for f in iso/grub.cfg iso/installed.cfg iso/early.cfg rootfs/fstab; do
     fi
 done
 
+echo "=== Colours ==="
+bash scripts/make-theme.sh "$@"
+
 echo "=== Programs ==="
-gcc -static -O2 -Wall -o build/init applications/init/init.c
-gcc -static -O2 -Wall -o build/hello applications/hello/hello.c
-gcc -static -O2 -Wall -o build/splash applications/splash/splash.c -lm
+gcc -static -O2 -Wall -Ibuild -o build/init applications/init/init.c
+bash scripts/build-hello.sh
+gcc -static -O2 -Wall -o build/ls applications/ls/ls.c
+gcc -static -O2 -Wall -Ibuild -o build/splash applications/splash/splash.c -lm
 
 echo "=== Pictures ==="
 bash scripts/make-pictures.sh

@@ -1,0 +1,18 @@
+# Theme "sunset": plum, orange and gold
+# Every colour is red, green, blue, written as 6 digits (RRGGBB).
+
+# the background picture
+BG_TOP=2a1030        # at the top
+BG_BOTTOM=12060f     # at the bottom
+GLOW=b04a34          # the light behind the sign
+GLOW_LOW=d9861f      # the light at the lower edge
+
+# the splash screen
+LIGHT=FFC15E         # the bright end of the ring and the bar
+DARK=F2603F          # the dark end
+PALE=F2CDB8          # small text
+SHADE=F7B08C         # the shadow where the sign is folded
+
+# the prompt
+SCREEN_BACK=2A1226   # behind the text
+SCREEN_TEXT=F7E4D9   # normal text

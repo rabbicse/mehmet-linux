@@ -4,6 +4,8 @@
 #   bash scripts/run.sh install    the same
 #   bash scripts/run.sh disk       from the hard disk, without the ISO
 # The hard disk is a file, build/disk.img. It is always connected.
+# The picture grows with the window (zoom-to-fit).
+# A very wide monitor gets a wide screen (2560x1016), others get 1280x800.
 # Add a size to try another screen, for example:
 #   bash scripts/run.sh disk 1920x1080
 
@@ -12,8 +14,18 @@ cd "$(dirname "$0")/.."    # go to the folder above scripts
 
 ISO=build/mehmet-os-amd64.iso
 DISK=build/disk.img
-SIZE=${2:-1280x800}
-QEMU="qemu-system-x86_64 -m 256M -vga none -device VGA,vgamem_mb=64,xres=${SIZE%x*},yres=${SIZE#*x}"
+# Is the monitor very wide (more than 2 times as wide as high)?
+usual_size() {
+    local w h
+    read -r w h < <(xrandr --current 2>/dev/null | sed -n 's/^ *\([0-9]*\)x\([0-9]*\) .*\*.*/\1 \2/p' | head -1)
+    if [ -n "$h" ] && [ "$w" -gt $((h * 2)) ]; then
+        echo 2560x1016
+    else
+        echo 1280x800
+    fi
+}
+SIZE=${2:-$(usual_size)}
+QEMU="qemu-system-x86_64 -m 256M -display gtk,zoom-to-fit=on -vga none -device VGA,vgamem_mb=64,xres=${SIZE%x*},yres=${SIZE#*x}"
 
 # Is there a system on the hard disk? A disk that can start a PC has the
 # bytes 55 AA at the end of its first 512 bytes.

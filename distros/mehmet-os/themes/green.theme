@@ -1,0 +1,18 @@
+# Theme "green": pine, jungle green, mint
+# Every colour is red, green, blue, written as 6 digits (RRGGBB).
+
+# the background picture
+BG_TOP=0c322c        # at the top
+BG_BOTTOM=051a16     # at the bottom
+GLOW=1c8a63          # the light behind the sign
+GLOW_LOW=3fbf93      # the light at the lower edge
+
+# the splash screen
+LIGHT=90EBCD         # the bright end of the ring and the bar
+DARK=30BA78          # the dark end
+PALE=B7E4D3          # small text
+SHADE=7FD1AE         # the shadow where the sign is folded
+
+# the prompt
+SCREEN_BACK=0C322C   # behind the text
+SCREEN_TEXT=D5EFE4   # normal text

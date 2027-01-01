@@ -148,7 +148,13 @@ Click in the window and type a command, then press Enter. Try these, one at a ti
 | `help` | shows all commands, and the programs in `/bin` |
 | `info` | shows the kernel, the memory, who you are and where `/` is |
 | `ls /bin` | shows the programs |
+| `ls -al` | shows all files in the folder you are in, hidden ones too |
+| `cd /bin`, then `pwd` | goes to another folder and shows where you are. `cd` alone goes home |
 | `hello` | runs a program |
+| `hello-go` | the same hello, written in Go |
+| `hello-rust` | the same hello, written in Rust |
+| `hello-py` | the same hello, written in Python |
+| `python3` | a Python prompt. Type `exit()` to leave |
 | `cat /proc/cpuinfo` | shows what the kernel knows about the CPU |
 | `poweroff` | switches the virtual PC off |
 
@@ -429,19 +435,43 @@ static const float sign[][2] = {
 
 The first number goes from left to right, the second one from top to bottom, and `0, 0` is the middle. Delete the third line and the last two, put `{  36,  36 },` and `{  36, -34 },` there, and you have an **N**.
 
-**The colours:** `WHITE`, `ICE`, `CYAN`, `BLUE` and `SHADE` are also near the top. `0x2F6BFF` means red `2F`, green `6B`, blue `FF`. The background has its own colours, in `scripts/make-pictures.sh`.
+**The colours** come from a theme. There are five: `blue` (the usual one), `green`, `purple`, `sunset` and `graphite`. Give the name when you build:
+
+```bash
+bash scripts/build-iso.sh purple
+```
+
+Then install again (or try it with `bash scripts/run.sh live`): the system on the hard disk keeps its old colours until you do. Without a name, you get `blue`.
+
+**Your own theme:** copy one of the files in `themes`, and change the colours. `30BA78` means red `30`, green `BA`, blue `78`. The name of the file is the name of the theme.
+
+```bash
+cp themes/blue.theme themes/mine.theme
+```
+
+```bash
+nano themes/mine.theme
+```
+
+```bash
+bash scripts/build-iso.sh mine
+```
 
 Two rules help to choose good colours. Use only a few colours that are close to each other, for example deep blue, light blue and cyan. And keep the background much darker than everything on it: then the text is easy to read on every screen.
 
-**The colours of the prompt** are in `init.c`, in `SCREEN_COLOURS`. For example, `0A1A33` is the dark blue behind the text. The logo next to the information is a few lines lower, in `info()`: it is made of block letters like `█` and `▄`.
+The logo next to the information at the prompt is in `init.c`, in `info()`: it is made of block letters like `█` and `▄`.
 
-**Your own picture behind it:** save any PNG picture as `iso/splash.png`. It is made a little darker, so that the white text is easy to read. To get the blue one back, delete the file.
+**Your own picture behind it:** save any PNG picture as `iso/splash.png`. It is made a little darker, so that the white text is easy to read. To get the drawn one back, delete the file.
 
 Build and start again, with the same two commands as above.
 
 ### Try other screens
 
-The start screen fits every screen. Add a size to see it:
+The start screen fits every screen. `make-pictures.sh` draws one background for each shape (`SIZES`), and `splash.c` takes the closest one (`backs`). Without a size, `run.sh` takes 2560x1016 on a very wide monitor and 1280x800 on others. Add a size to see another one:
+
+```bash
+bash scripts/run.sh live 2560x1016
+```
 
 ```bash
 bash scripts/run.sh live 1920x1080
@@ -514,11 +544,17 @@ You just did what every Linux distribution does: you compiled a program and put 
 
 ## Step 11 (optional): Use Rust or Go instead of C
 
+Mehmet OS has the same hello program in C, Go, Rust and Python: see [applications/hello](applications/hello). [build-hello.sh](scripts/build-hello.sh) builds them, and [copy-python.sh](scripts/copy-python.sh) puts Python into the system. The build leaves out `hello-go` or `hello-rust` when the compiler is missing. To install both compilers:
+
+```bash
+sudo apt install -y golang-go rustc
+```
+
 Mehmet OS does not care which language you used. The kernel runs any program that brings everything with it (**static**). So Rust and Go work too:
 
 | | C | Rust | Go |
 |---|---|---|---|
-| Works on Mehmet OS | yes | yes | small programs yes, others need two more kernel options |
+| Works on Mehmet OS | yes | yes | yes |
 | Size of the countdown program | under 1 MB | 1.4 MB | 1.6 MB |
 | Good for | `init`, and learning how Linux works | the same work as C, with more safety checks | tools, and later network programs |
 
@@ -589,15 +625,7 @@ CGO_ENABLED=0 go build -ldflags="-s -w" -o build/countdown applications/countdow
 
 `CGO_ENABLED=0` means "no C library", so the program is static.
 
-**Go needs a bigger kernel.** Every Go program contains a small helper, the Go runtime. When a program sleeps, opens a file or uses the network, the runtime asks the kernel for two features that are switched off in ours. Without them, the program stops with `runtime: epollcreate failed`. So add these lines at the end of `linux-kernel-src/my.config`:
-
-```text
-# ---- for programs written in Go ----
-CONFIG_EPOLL=y
-CONFIG_EVENTFD=y
-```
-
-Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, build and start as always.
+**Go needs two kernel features,** `CONFIG_EPOLL` and `CONFIG_EVENTFD`. Every Go program contains a small helper, the Go runtime, which uses them. They are in [my.config](linux-kernel-src/my.config) already. If you see `runtime: epollcreate failed`, your kernel is an old one: do `bash scripts/build-kernel.sh`, then build and start as always.
 
 ---
 
@@ -618,7 +646,8 @@ Then compile the kernel again with `bash scripts/build-kernel.sh`. After that, b
 | `Swap` is `0 MiB` in the installed system | This is an old installation. Do step 6 again |
 | `ln: failed to create symbolic link ... File exists` | You did this before. Go on |
 | `countdown: command not found` | A line of step 10 is missing. Check both files, then build again |
-| `runtime: epollcreate failed` | A Go program needs two more kernel options: see step 11 |
+| `runtime: epollcreate failed`, or `hello-py: Exec format error` | The kernel is an old one. Do `bash scripts/build-kernel.sh`, then build again |
+| `hello-rust: command not found` | The Rust compiler is missing. Do `sudo apt install -y rustc`, then build again |
 | `install: only root can do this` | Type `su`, then try again |
 | `Permission denied` | You are the normal user. Write your files in `/home/mehmet`, or type `su` first |
 | `install: command not found` | You are in the installed system. Only the live system has the installer |

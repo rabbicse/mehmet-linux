@@ -1,0 +1,18 @@
+# Theme "graphite": dark grey with amber
+# Every colour is red, green, blue, written as 6 digits (RRGGBB).
+
+# the background picture
+BG_TOP=24272d        # at the top
+BG_BOTTOM=0c0d0f     # at the bottom
+GLOW=56606e          # the light behind the sign
+GLOW_LOW=8a6a2a      # the light at the lower edge
+
+# the splash screen
+LIGHT=FFC857         # the bright end of the ring and the bar
+DARK=F08A24          # the dark end
+PALE=C3CAD4          # small text
+SHADE=B8C0CC         # the shadow where the sign is folded
+
+# the prompt
+SCREEN_BACK=1A1C20   # behind the text
+SCREEN_TEXT=DDE1E7   # normal text

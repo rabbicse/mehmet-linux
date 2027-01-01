@@ -25,13 +25,15 @@
 
 #define TITLE   "MEHMET OS"
 
-/* The colours: red, green, blue. They go from deep blue to cyan. The
- * background is much darker, so everything is easy to see. */
+/* The colours: red, green, blue. They come from a theme, themes/NAME.theme.
+ * scripts/make-theme.sh turns the theme into theme.h. The background is
+ * much darker than these, so everything is easy to see. */
+#include "theme.h"
 #define WHITE  0xFFFFFF         /* title, messages, and the empty ring and bar */
-#define ICE    0xA6CDF2         /* small text */
-#define CYAN   0x3FE0F5         /* the bright end of the ring and the bar */
-#define BLUE   0x2F6BFF         /* the dark end */
-#define SHADE  0x8CC2F7         /* the shadow where the sign is folded */
+#define PALE   THEME_PALE       /* small text */
+#define LIGHT  THEME_LIGHT      /* the bright end of the ring and the bar */
+#define DARK   THEME_DARK       /* the dark end */
+#define SHADE  THEME_SHADE      /* the shadow where the sign is folded */
 
 /* The sign inside the ring: a band that is folded at every corner.
  * Each line is one corner: x and y, from the middle of the ring. Other
@@ -46,8 +48,15 @@ static const float sign[][2] = {
 #define CORNERS (int)(sizeof sign / sizeof sign[0])
 
 /* The files that scripts/make-pictures.sh makes. Same numbers there! */
-#define BACK_W 1920             /* the background picture */
-#define BACK_H 1080
+/* One background picture for each shape of screen. We take the closest. */
+static const int backs[][2] = {
+    { 1280,  960 },             /* 4:3 */
+    { 1920, 1200 },             /* 16:10 */
+    { 1920, 1080 },             /* 16:9 */
+    { 2560, 1080 },             /* very wide */
+};
+#define BACKS (int)(sizeof backs / sizeof backs[0])
+static int BACK_W, BACK_H;      /* the size of the one we took */
 #define CELL_W 128              /* one letter of a font */
 #define CELL_H 160
 struct font { uint8_t dot[95][CELL_H][CELL_W]; };   /* letters 32 to 126 */
@@ -265,7 +274,7 @@ static void draw_ring(uint32_t *sheet, float turn)
                 float behind = (turn - atan2f(y - cy, x - cx)) / (2 * (float)M_PI);
 
                 behind -= floorf(behind);           /* 0 = head, 1 = end */
-                dot(sheet, x, y, mix(CYAN, BLUE, behind * 1.5f),
+                dot(sheet, x, y, mix(LIGHT, DARK, behind * 1.5f),
                     a * fmaxf(1 - behind * 1.4f, 0));
             }
         }
@@ -273,7 +282,7 @@ static void draw_ring(uint32_t *sheet, float turn)
 
 /* The sign in the ring: one thick line from each corner to the next. The
  * first and the last line are white and get darker at the fold. The lines
- * between them are cyan and lie on top. So it looks like a folded band. */
+ * between them are coloured and lie on top. So it looks like a folded band. */
 static void draw_sign(uint32_t *sheet)
 {
     float thick = fmaxf(9.5f * unit, 1);            /* half of the band */
@@ -292,7 +301,7 @@ static void draw_sign(uint32_t *sheet)
                 float away = hypotf(x - x0 - t * dx, y - y0 - t * dy);
                 float down = (y - Y(RING_Y)) / (72 * unit) + 0.5f;  /* 0 = top */
                 uint32_t colour = outside ? mix(SHADE, WHITE, down * 1.3f)
-                                          : mix(CYAN, BLUE, down * 0.75f);
+                                          : mix(LIGHT, DARK, down * 0.75f);
 
                 dot(sheet, x, y, colour, fminf(thick - away + 0.5f, 1));
             }
@@ -322,7 +331,7 @@ static void draw_bar(uint32_t *sheet, float part, float shine)
             if (part < 0)
                 dot(sheet, x, y, WHITE, a * 0.16f);
             else
-                dot(sheet, x, y, mix(mix(BLUE, CYAN, place), WHITE,
+                dot(sheet, x, y, mix(mix(DARK, LIGHT, place), WHITE,
                                      0.55f / (1 + d * d * d * d)), a);
         }
 }
@@ -334,8 +343,8 @@ static void draw_still(void)
     draw_ring(still, -1);
     draw_sign(still);
     draw_text(still, bold, TITLE, 0, 384, 92, 14, WHITE);
-    draw_line(still, name, 458, 46, CYAN);
-    draw_line(still, tagline, 509, 44, ICE);
+    draw_line(still, name, 458, 46, LIGHT);
+    draw_line(still, tagline, 509, 44, PALE);
     draw_bar(still, -1, 0);
     draw_text(still, normal, message, 0, 616, 32, 2, WHITE);
 }
@@ -377,6 +386,10 @@ static int open_screen(void)
     if (fb < 0 || ioctl(fb, FBIOGET_VSCREENINFO, &v) < 0
         || ioctl(fb, FBIOGET_FSCREENINFO, &f) < 0 || v.bits_per_pixel < 15)
         return 0;
+    /* "Show my screen now." Without this, a screen driver such as QEMU's
+     * keeps GRUB's picture until the first text is printed. */
+    v.activate = FB_ACTIVATE_NOW | FB_ACTIVATE_FORCE;
+    ioctl(fb, FBIOPUT_VSCREENINFO, &v);
     width  = v.xres;
     height = v.yres;
     unit = fminf(width / SHEET_W, height / SHEET_H);
@@ -397,6 +410,27 @@ static const void *open_file(const char *name, size_t size)
     if (fd < 0 || data == MAP_FAILED || lseek(fd, 0, SEEK_END) < (off_t)size)
         return NULL;
     return data;
+}
+
+/* Which background has nearly the same shape as this screen? */
+static const uint32_t *open_background(void)
+{
+    char path[64];
+    int best = 0;
+    float shape = logf((float)width / height), nearest = 100;
+
+    for (int i = 0; i < BACKS; i++) {
+        float away = fabsf(logf((float)backs[i][0] / backs[i][1]) - shape);
+
+        if (away < nearest) {
+            nearest = away;
+            best = i;
+        }
+    }
+    BACK_W = backs[best][0];
+    BACK_H = backs[best][1];
+    snprintf(path, sizeof path, "/etc/splash/background-%dx%d.raw", BACK_W, BACK_H);
+    return open_file(path, (size_t)BACK_W * BACK_H * 4);
 }
 
 /* ---- the messages ---- */
@@ -451,12 +485,12 @@ int main(int argc, char **argv)
     int finished = 0;
     float progress = 0, next = 0, start, last;
 
-    picture = open_file("/etc/splash/background.raw", BACK_W * BACK_H * 4);
     bold    = open_file("/etc/splash/bold.raw",   sizeof *bold);
     normal  = open_file("/etc/splash/normal.raw", sizeof *normal);
     name    = open_file("/etc/splash/name.raw",    LINE_W * LINE_H);
     tagline = open_file("/etc/splash/tagline.raw", LINE_W * LINE_H);
-    if (!picture || !bold || !normal || !name || !tagline || !open_screen())
+    if (!bold || !normal || !name || !tagline || !open_screen()
+        || !(picture = open_background()))   /* needs the screen size */
         return text_only(tty);
 
     ioctl(tty, KDSETMODE, KD_GRAPHICS);     /* no text and no cursor now */
@@ -501,7 +535,7 @@ int main(int argc, char **argv)
             draw_ring(frame, age * 4);
             draw_bar(frame, progress / 100, fmodf(age * 0.8f, 1.6f) - 0.3f);
             snprintf(number, sizeof number, "%.0f%%", progress);
-            draw_text(frame, normal, number, 262, BAR_Y, 28, 2, ICE);
+            draw_text(frame, normal, number, 262, BAR_Y, 28, 2, PALE);
         }
         show(-SHEET_W / 2, 120, SHEET_W / 2, 650);
         usleep(25000);

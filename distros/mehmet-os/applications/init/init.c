@@ -33,18 +33,19 @@
 #define WHITE   "\033[1;37m"
 #define CYAN    "\033[1;36m"
 #define RED     "\033[1;31m"
+#include "theme.h"
 #define TITLE(text) CYAN text NORMAL "\n"
 
 /* The screen knows 16 colours, and we may choose them: \033]P, the number
- * of the colour (0 to F), then red, green and blue. These are the colours
- * of the splash screen. The end clears the screen. Only for the screen:
+ * of the colour (0 to F), then red, green and blue. They come from the same
+ * theme as the splash screen (theme.h). The end clears the screen. Only for the screen:
  * a serial port does not understand this. */
 #define SCREEN_COLOURS \
-    "\033]P00A1A33"     /* 0: behind the text, dark blue */ \
-    "\033]P7D5E3F5"     /* 7: normal text */ \
-    "\033]P9FF7B7B"     /* 9: red, for root */ \
-    "\033]PE3FE0F5"     /* E: cyan, for titles */ \
-    "\033]PFFFFFFF"     /* F: white */ \
+    "\033]P0" THEME_SCREEN_BACK     /* 0: behind the text */ \
+    "\033]P7" THEME_SCREEN_TEXT     /* 7: normal text */ \
+    "\033]P9FF7B7B"                 /* 9: red, for root */ \
+    "\033]PE" THEME_SCREEN_TITLE    /* E: for titles */ \
+    "\033]PFFFFFFF"                 /* F: white */ \
     NORMAL "\033[2J\033[H"
 
 /* ---- the splash screen ----
@@ -214,17 +215,22 @@ static void info(void)
         : "live system, your files are lost at power off");
 }
 
-static void ls(const char *path)
+/* cd and pwd cannot be programs in /bin: a program has its own current
+ * folder, and it is gone when the program ends. So the shell does them. */
+static void cd(const char *path)
 {
-    struct dirent *e;
-    DIR *d = opendir(path);
+    if (chdir(path))
+        printf("cd: %s: %s\n", path, strerror(errno));
+}
 
-    if (!d) { printf("ls: %s: %s\n", path, strerror(errno)); return; }
-    while ((e = readdir(d)))
-        if (e->d_name[0] != '.')
-            printf("%s  ", e->d_name);
-    printf("\n");
-    closedir(d);
+static void pwd(void)
+{
+    char path[4096];
+
+    if (getcwd(path, sizeof path))
+        printf("%s\n", path);
+    else
+        printf("pwd: %s\n", strerror(errno));
 }
 
 static void cat(const char *path)
@@ -256,7 +262,9 @@ static void help(int root)
     int n = scandir("/bin", &e, NULL, alphasort);
 
     printf(TITLE("Files")
-           "  ls [DIR]          show the files in a folder\n"
+           "  ls [-al] [DIR]    show files, -a: hidden ones too\n"
+           "  cd [DIR]          go to a folder, without DIR: home\n"
+           "  pwd               show which folder you are in\n"
            "  cat FILE          show what is in a file\n"
            "  write FILE TEXT   put a text into a file\n"
            "\n" TITLE("System")
@@ -326,7 +334,9 @@ static void shell(int root)
         perror("cannot become " USER);
         _exit(LEAVE);
     }
-    if (chdir(root ? "/root" : "/home/" USER))
+    const char *home = root ? "/root" : "/home/" USER;
+
+    if (chdir(home))
         perror("home folder");
 
     for (;;) {
@@ -352,7 +362,8 @@ static void shell(int root)
             help(root);
         else if (!strcmp(arg[0], "info"))             info();
         else if (!strcmp(arg[0], "disks"))            disks();
-        else if (!strcmp(arg[0], "ls"))               ls(n > 1 ? arg[1] : "/");
+        else if (!strcmp(arg[0], "cd"))               cd(n > 1 ? arg[1] : home);
+        else if (!strcmp(arg[0], "pwd"))              pwd();
         else if (!strcmp(arg[0], "cat") && n > 1)     cat(arg[1]);
         else if (!strcmp(arg[0], "write") && n > 2)   write_file(arg, n);
         else if (!strcmp(arg[0], "su"))               _exit(BE_ROOT);

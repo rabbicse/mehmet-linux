@@ -1,0 +1,18 @@
+# Theme "purple": night purple and violet
+# Every colour is red, green, blue, written as 6 digits (RRGGBB).
+
+# the background picture
+BG_TOP=1d0b38        # at the top
+BG_BOTTOM=0d0419     # at the bottom
+GLOW=6d35c0          # the light behind the sign
+GLOW_LOW=a63fc4      # the light at the lower edge
+
+# the splash screen
+LIGHT=D9A6FF         # the bright end of the ring and the bar
+DARK=8A4DFF          # the dark end
+PALE=CDB8F2          # small text
+SHADE=BFA0F0         # the shadow where the sign is folded
+
+# the prompt
+SCREEN_BACK=1E0F38   # behind the text
+SCREEN_TEXT=E4D9F7   # normal text

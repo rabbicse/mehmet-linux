@@ -1,0 +1,18 @@
+# Theme "blue": deep blue and cyan
+# Every colour is red, green, blue, written as 6 digits (RRGGBB).
+
+# the background picture
+BG_TOP=071a38        # at the top
+BG_BOTTOM=030a18     # at the bottom
+GLOW=2a6fd0          # the light behind the sign
+GLOW_LOW=19b8cc      # the light at the lower edge
+
+# the splash screen
+LIGHT=3FE0F5         # the bright end of the ring and the bar
+DARK=2F6BFF          # the dark end
+PALE=A6CDF2          # small text
+SHADE=8CC2F7         # the shadow where the sign is folded
+
+# the prompt
+SCREEN_BACK=0A1A33   # behind the text
+SCREEN_TEXT=D5E3F5   # normal text

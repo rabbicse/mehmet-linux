@@ -217,7 +217,7 @@ static void make_swap(int fd, uint64_t sectors)
     put(fd, page, sizeof page, 0);
 }
 
-/* rootfs.img is only 64 MiB: grow it until the partition is full */
+/* rootfs.img is only 96 MiB: grow it until the partition is full */
 static void grow_root(const char *part, uint64_t sectors)
 {
     uint64_t blocks = sectors / 8;      /* 1 block = 4096 bytes */
