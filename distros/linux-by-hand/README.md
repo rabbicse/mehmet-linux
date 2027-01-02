@@ -2,6 +2,17 @@
 
 This is the finished system of the six articles "Linux by Hand". The articles are in [articles/tiny-linux](../../articles/tiny-linux). The files here are the files you have after Part 6.
 
+## The six articles
+
+1. **Become Process Number 1:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-1-Become-Process-Number-1)
+2. **A Prompt That Listens:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-2-A-Prompt-That-Listens)
+3. **Apps in Go, Rust and Python:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-3-Apps-in-Go-Rust-and-Python)
+4. **Boot It from a USB Stick:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-4-Boot-It-from-a-USB-Stick)
+5. **Install It on a Disk:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-5-Install-It-on-a-Disk)
+6. **Add a Splash Screen:** [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200) or [on GitHub](https://github.com/rabbicse/mehmet-linux/wiki/Part-6-Add-a-Splash-Screen)
+
+No access to Medium? The GitHub pages have the same text and pictures.
+
 ## 1. Install the tools (Ubuntu)
 
 ```
