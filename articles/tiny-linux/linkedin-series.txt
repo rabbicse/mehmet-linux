@@ -4,7 +4,6 @@ Now the whole series "Linux by Hand" is published. All six parts, for beginners.
 Code, demo and all six articles on GitHub:
 https://github.com/rabbicse/mehmet-linux/tree/main/distros/linux-by-hand
 ⠀
-⠀
 1️⃣ Become process number 1
 https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3
 ⠀
