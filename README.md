@@ -1,12 +1,67 @@
 # Mehmet Linux
 
+<p align="center"><img src="articles/tiny-linux/part-6/images/02-splash.gif" alt="The start screen: a turning ring, a progress bar and real messages" width="640"></p>
+
 **Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
 
 Everything runs in the **QEMU** emulator, so your own computer's disks and bootloader are never touched.
 
+## What you will build
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="articles/tiny-linux/part-1/images/03-boot-sector.png" alt="512 bytes, no operating system"><br><sub>512 bytes, no operating system</sub></td>
+<td width="50%" align="center" valign="top"><img src="articles/tiny-linux/part-2/images/02-prompt.png" alt="Your own shell"><br><sub>Your own shell</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="articles/tiny-linux/part-4/images/03-grub-menu.png" alt="Your own boot menu"><br><sub>Your own boot menu</sub></td>
+<td width="50%" align="center" valign="top"><img src="articles/tiny-linux/part-5/images/03-install.png" alt="Your own installer"><br><sub>Your own installer</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="distros/mehmet-linux/docs/images/menu.png" alt="Mehmet Linux: the graphical menu"><br><sub>Mehmet Linux: the graphical menu</sub></td>
+<td width="50%" align="center" valign="top"><img src="distros/mehmet-os/docs/images/splash-boot.png" alt="Mehmet OS: the start screen"><br><sub>Mehmet OS: the start screen</sub></td>
+</tr>
+</table>
+
+## How it works
+
+Four runners start a computer. Each one does a small job, then passes on.
+
+```mermaid
+flowchart LR
+    B["BIOS<br/>in the PC"] --> G["GRUB<br/>bootloader"] --> K["Linux kernel<br/>we configure it"] --> I["/init, PID 1<br/>we write it"] --> S["shell and apps<br/>C, Go, Rust, Python"]
+    style G fill:#fde68a,stroke:#92400e,color:#000
+    style K fill:#bfdbfe,stroke:#1e40af,color:#000
+    style I fill:#bbf7d0,stroke:#166534,color:#000
+    style S fill:#bbf7d0,stroke:#166534,color:#000
+```
+
+And this is how the files on your PC become a system that starts:
+
+```mermaid
+flowchart LR
+    subgraph you["You write"]
+        C["C programs"]
+        O["kernel options"]
+        M["GRUB menus"]
+    end
+    subgraph build["The build"]
+        P["static programs"]
+        V["vmlinuz"]
+        R["initramfs and<br/>disk images"]
+    end
+    C -- gcc --> P --> R
+    O -- make --> V
+    R --> ISO[("ISO file")]
+    V --> ISO
+    M -- grub-mkrescue --> ISO
+    ISO --> Q["QEMU or a USB stick"]
+    Q -- install --> D[("hard disk")]
+```
+
 ## Two ways to learn
 
-This repository holds two small Linux distributions. Both boot from an ISO, show a `mehmet#` prompt, install themselves on a hard disk and keep your files.
+There are two main ways: write it yourself, or read finished code. Both systems boot from an ISO, install themselves on a hard disk and keep your files.
 
 | | [Tiny Linux](distros/tiny-linux/README.md) | [Mehmet Linux](distros/mehmet-linux/README.md) |
 |---|---|---|
@@ -24,23 +79,37 @@ The finished system of the series is in [distros/linux-by-hand](distros/linux-by
 
 **Not sure?** Start with Tiny Linux to build it once with your own hands. Then read the Mehmet Linux lessons for the details of each piece.
 
-```mermaid
-flowchart LR
-    B["BIOS"] --> G["GRUB"] --> K["Linux kernel"] --> I["/init<br/>(your program)"] --> P["mehmet# prompt"]
-    P -->|"install vda"| D[("hard disk")]
-    D -->|"next boot"| B
-```
+## The articles
+
+"Linux by Hand" builds one small system in six parts. Click a picture to read that part.
+
+<table>
+<tr>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3"><img src="articles/tiny-linux/banners/part-1.png" alt="Linux by Hand, Part 1"></a></td>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a"><img src="articles/tiny-linux/banners/part-2.png" alt="Linux by Hand, Part 2"></a></td>
+</tr>
+<tr>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35"><img src="articles/tiny-linux/banners/part-3.png" alt="Linux by Hand, Part 3"></a></td>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719"><img src="articles/tiny-linux/banners/part-4.png" alt="Linux by Hand, Part 4"></a></td>
+</tr>
+<tr>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd"><img src="articles/tiny-linux/banners/part-5.png" alt="Linux by Hand, Part 5"></a></td>
+<td width="50%"><a href="https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200"><img src="articles/tiny-linux/banners/part-6.png" alt="Linux by Hand, Part 6"></a></td>
+</tr>
+</table>
 
 ## How the folders are related
 
 ```mermaid
 flowchart LR
     T["tiny-linux<br/>the guide"] -->|"follow it by hand"| O["mehmet-os<br/>the result"]
+    T -->|"told as six articles"| H["linux-by-hand<br/>the article code"]
     T -->|"more detail"| M["mehmet-linux<br/>the full project"]
 ```
 
 - [tiny-linux](distros/tiny-linux/README.md) is the **guide**.
 - [mehmet-os](distros/mehmet-os/README.md) is the **result**: a system built with that guide. It has parts 1 to 7, 10 and 11: partitions like Ubuntu, a live splash screen, and a live system to try before you install. It has its own guide for beginners.
+- [linux-by-hand](distros/linux-by-hand/README.md) is the **code of the articles**, as it is after Part 6.
 - [mehmet-linux](distros/mehmet-linux/README.md) is the **full project**. Its lessons explain the same topics in more detail.
 
 Did a part of the guide, and want to know more? Read the lesson next to it:
@@ -79,6 +148,7 @@ mehmet-linux/
 └── distros/
     ├── tiny-linux/         build it yourself: one guide, every file by hand
     ├── mehmet-os/          the result: a system built with that guide
+    ├── linux-by-hand/      the finished code of the six articles
     └── mehmet-linux/       the full project: 5 lessons, make targets, tests
         ├── docs/              lessons 0 to 4, glossary, design
         └── ...                bootloader, kernel config, C programs, GRUB menus

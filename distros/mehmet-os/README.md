@@ -8,6 +8,32 @@ It has partitions and users like Ubuntu, and a start screen that shows what the 
 
 ![The start screen of Mehmet OS](docs/images/splash-boot.png)
 
+## A quick look
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/menu.png" alt="The menu of the ISO"><br><sub>The menu of the ISO</sub></td>
+<td width="50%" align="center" valign="top"><img src="docs/images/splash-boot.png" alt="The start screen"><br><sub>The start screen</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/install.png" alt="The installer"><br><sub>The installer</sub></td>
+<td width="50%" align="center" valign="top"><img src="docs/images/help.png" alt="The commands"><br><sub>The commands</sub></td>
+</tr>
+</table>
+
+**The system in one picture:**
+
+```mermaid
+flowchart TB
+    SRC["programs, kernel options, GRUB menus, themes"] -- "scripts/" --> FS["one folder: build/rootfs"]
+    FS --> SQ["system.squashfs<br/>live system"]
+    FS --> IMG["rootfs.img<br/>for the hard disk"]
+    SQ --> ISO[("mehmet-os-amd64.iso")]
+    IMG --> ISO
+    ISO -->|"try it"| LIVE["runs in memory,<br/>changes are lost"]
+    ISO -->|"install"| DISK[("disk: grub, boot, swap, root<br/>changes stay")]
+```
+
 **You need:** Ubuntu, a 64-bit PC, about 5 GB of free space, and basic terminal commands (`cd`, `ls`). To understand the code, some C helps.
 
 **Time:** about 45 minutes. A part of that is waiting.

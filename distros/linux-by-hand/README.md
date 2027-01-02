@@ -1,6 +1,61 @@
 # Linux by Hand
 
+
+<p align="center"><img src="../../articles/tiny-linux/part-6/images/02-splash.gif" alt="The start screen of Linux by Hand" width="640"></p>
 This is the finished system of the six articles "Linux by Hand". The articles are in [articles/tiny-linux](../../articles/tiny-linux). The files here are the files you have after Part 6.
+
+## What it looks like
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-1/images/03-boot-sector.png" alt="Part 1: 512 bytes of your own"><br><sub>Part 1: 512 bytes of your own</sub></td>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-2/images/02-prompt.png" alt="Part 2: a prompt that listens"><br><sub>Part 2: a prompt that listens</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-3/images/03-four-apps.png" alt="Part 3: one app, four languages"><br><sub>Part 3: one app, four languages</sub></td>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-4/images/03-grub-menu.png" alt="Part 4: your own boot menu"><br><sub>Part 4: your own boot menu</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-5/images/03-install.png" alt="Part 5: your own installer"><br><sub>Part 5: your own installer</sub></td>
+<td width="50%" align="center" valign="top"><img src="../../articles/tiny-linux/part-6/images/04-power-off.png" alt="Part 6: the splash screen"><br><sub>Part 6: the splash screen</sub></td>
+</tr>
+</table>
+
+## Architecture
+
+**How the build works.** One folder, `system`, becomes both the live system and the installed system.
+
+```mermaid
+flowchart TB
+    C["init.c, ls.c, hello.*, install.c, splash.c"] -- "gcc, go, rustc" --> S["system/"]
+    PY["Python from Ubuntu"] -- python.sh --> S
+    K["my.config"] -- build-kernel.sh --> V["vmlinuz"]
+    S -- "cpio + gzip" --> R["initramfs.gz<br/>live system"]
+    S -- mke2fs --> I["root.img and boot.img<br/>installed system"]
+    V --> ISO[("linux-by-hand.iso")]
+    R --> ISO
+    I --> ISO
+    G["grub.cfg"] --> ISO
+```
+
+**How it starts.** The live system and the installed system run the same `/init`.
+
+```mermaid
+flowchart LR
+    B["BIOS"] --> G["GRUB"] --> K["kernel"]
+    K -->|"live: from memory"| I["/init"]
+    K -->|"installed: root= on the disk"| I
+    I --> P["# prompt"]
+    I -- "messages, through a pipe" --> SP["splash"] --> F["/dev/fb0, the screen"]
+    P -->|"fork and exec"| A["programs in /bin"]
+```
+
+**The disk that the installer makes.**
+
+```mermaid
+flowchart LR
+    M["sector 0<br/>GRUB stage 1<br/>+ GPT table"] --- G["grub<br/>1 MB"] --- B["boot<br/>32 MB"] --- S["swap<br/>128 MB"] --- R["root<br/>all the rest"]
+```
 
 ## The six articles
 

@@ -4,6 +4,44 @@
 
 **Time:** about 2 hours, including one kernel build of a few minutes.
 
+## What you will have at the end
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/splash-boot.png" alt="Part 11: the start screen"><br><sub>Part 11: the start screen</sub></td>
+<td width="50%" align="center" valign="top"><img src="docs/images/splash-off.png" alt="Part 11: switching off"><br><sub>Part 11: switching off</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/install-gpt.png" alt="Part 10: partitions like Ubuntu"><br><sub>Part 10: partitions like Ubuntu</sub></td>
+<td width="50%" align="center" valign="top"><img src="docs/images/splash-sizes.png" alt="It fits every screen"><br><sub>It fits every screen</sub></td>
+</tr>
+</table>
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph write["You write"]
+        A["boot.asm"]
+        O["my.config"]
+        C["init.c, hello.c, install.c"]
+        L["initramfs.list"]
+        M["GRUB menus"]
+    end
+    O --> V["build/vmlinuz"]
+    C --> P["static programs"]
+    P --> R["initramfs: live system"]
+    L --> R
+    P --> D["rootfs image: installed system"]
+    V --> ISO[("tiny-linux.iso")]
+    R --> ISO
+    D --> ISO
+    M --> ISO
+    A --> BS["boot.bin: try it alone"]
+    ISO --> Q["QEMU"]
+    Q -- "install vda" --> H[("virtual hard disk")]
+```
+
 ## How the parts are related
 
 ```mermaid

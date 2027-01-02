@@ -1,5 +1,7 @@
 # Mehmet Linux
 
+<p align="center"><img src="docs/images/menu.png" alt="The graphical boot menu of Mehmet Linux" width="640"></p>
+
 **Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
 
 Mehmet Linux is an educational operating-system project. You write a boot sector in assembly, then your own bootloader that switches the CPU into 64-bit mode. After that you compile a real Linux kernel from a near-empty configuration, write the first program Linux runs (`/init`), package everything into a bootable ISO, and boot it live from RAM, and install it from there onto a hard disk, like Ubuntu. Later stages cover BusyBox, device drivers, ARM64 and running on real hardware.
@@ -14,6 +16,15 @@ make test      # build and boot every lesson automatically: PASS / FAIL
 ```
 
 ---
+
+## What it looks like
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/menu.png" alt="The boot menu of the live ISO"><br><sub>The boot menu of the live ISO</sub></td>
+<td width="50%" align="center" valign="top"><img src="docs/images/shell.png" alt="The prompt, written in C"><br><sub>The prompt, written in C</sub></td>
+</tr>
+</table>
 
 ## 1. The big picture: what happens when a computer starts
 
