@@ -1,0 +1,20 @@
+What is inside the file that you write to a USB stick to install Ubuntu?
+And why can a computer start from that stick, although it knows nothing about Linux?
+⠀
+Part 4 of my series "Linux by Hand" is out. Our small Linux now fits on a USB stick.
+⠀
+In Part 4, you will:
+🔹 Add GRUB, the same bootloader that Ubuntu uses
+🔹 Teach your kernel about USB ports and keyboards
+🔹 Pack your whole system into one ISO file of about 18 MB
+🔹 Start it from a virtual CD and a virtual USB stick
+🔹 Try it on a real PC, if you dare
+⠀
+You can do everything with virtual machines, so your PC is safe. The real USB stick is optional. It needs a PC that can still start in the old BIOS way.
+Next in the series: your own installer, then a splash screen.
+⠀
+👉 Read Part 4: https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719
+⠀
+On which PC would you try your own Linux? Tell me in the comments. 👇
+⠀
+#Linux #OperatingSystems #GRUB #OpenSource #SoftwareEngineering

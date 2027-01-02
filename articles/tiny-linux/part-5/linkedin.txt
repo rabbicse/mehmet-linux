@@ -1,0 +1,20 @@
+"Install now." You click the button, a bar moves, and some minutes later you have a new system.
+What did the installer do in that time?
+⠀
+Part 5 of my series "Linux by Hand" is out. Our small Linux used to forget everything at power off. Now it has a home on a disk.
+⠀
+In Part 5, you will:
+🔹 Write your own installer, about 200 lines of C
+🔹 Divide a disk with a modern partition table (GPT), like on Ubuntu
+🔹 Put GRUB on the disk, so it starts without the ISO
+🔹 Set up swap, extra space for when the memory is full
+🔹 Write a file, switch off, and find it still there
+⠀
+Everything happens on a virtual disk, which is only a file, so your PC is safe. You need the folder from Part 4 and about an hour.
+Next in the series: the last part, a splash screen like Ubuntu's.
+⠀
+👉 Read Part 5: https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd
+⠀
+Did you ever wonder what an installer does? Tell me in the comments. 👇
+⠀
+#Linux #OperatingSystems #CProgramming #OpenSource #SoftwareEngineering

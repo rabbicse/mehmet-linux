@@ -251,6 +251,15 @@ Write your own name into `grub.cfg`, build again, and start it. If you are brave
 
 Cannot wait? The complete guide and all the code are free on GitHub: https://github.com/rabbicse/mehmet-linux
 
+## 📚 The whole series
+
+- [Part 1: Become Process Number 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3)
+- [Part 2: A Prompt That Listens](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a)
+- [Part 3: Apps in Go, Rust and Python](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35)
+- Part 4: Boot It from a USB Stick (you are here)
+- [Part 5: Install It on a Disk](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd)
+- Part 6: Add a Splash Screen (coming soon)
+
 ## 🙌 Thanks for Reading!
 
 This article is part of the **"Linux by Hand"** series, where we build a small, complete Linux system from scratch: from the first 512 bytes to a system that installs itself on a disk.
