@@ -806,13 +806,13 @@ Your 👏 claps, comments, and shares help keep this knowledge flowing to the co
 
 ## 📌 Let's Connect
 
-💼 LinkedIn
+💼 [LinkedIn](https://www.linkedin.com/in/mehedicse/)
 
 💻 [GitHub](https://github.com/rabbicse)
 
 📰 Newsletter — Stay updated with fresh content & insights
 
-🎥 YouTube — Tutorials & architecture deep dives
+🎥 [YouTube](https://www.youtube.com/@TechWithMehediHasan) — Tutorials & architecture deep dives
 
 💬 **Have feedback, questions, or topic suggestions?** Drop a comment — I'd love to hear from you.
 
