@@ -1,0 +1,4 @@
+# partition       folder   type   options    dump  check
+PARTLABEL=root    /        ext4   defaults   0     1
+PARTLABEL=boot    /boot    ext4   defaults   0     2
+PARTLABEL=swap    none     swap   sw         0     0

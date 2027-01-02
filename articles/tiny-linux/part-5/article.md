@@ -794,7 +794,7 @@ Cannot wait? The complete guide and all the code are free on GitHub: https://git
 - [Part 3: Apps in Go, Rust and Python](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35)
 - [Part 4: Boot It from a USB Stick](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719)
 - Part 5: Install It on a Disk (you are here)
-- Part 6: Add a Splash Screen (coming soon)
+- [Part 6: Add a Splash Screen](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200)
 
 ## 🙌 Thanks for Reading!
 

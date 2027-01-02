@@ -1,0 +1,15 @@
+# everything that the scripts make
+linux-7.4
+linux-7.4.tar.xz
+kernel/
+system/
+disk-root/
+disk-boot/
+iso/
+boot.bin
+vmlinuz
+gen_init_cpio
+initramfs.gz
+iso.log
+*.iso
+disk.img

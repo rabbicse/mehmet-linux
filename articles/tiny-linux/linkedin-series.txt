@@ -1,0 +1,32 @@
+I built a small Linux system by hand, from the first 512 bytes to a system that installs itself on a disk.
+Now the whole series "Linux by Hand" is published. All six parts, for beginners.
+⠀
+1️⃣ Become process number 1
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3
+⠀
+2️⃣ A prompt that listens
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a
+⠀
+3️⃣ Apps in Go, Rust and Python
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35
+⠀
+4️⃣ Boot it from a USB stick
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719
+⠀
+5️⃣ Install it on a disk
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd
+⠀
+6️⃣ Add a splash screen
+https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200
+⠀
+No access to Medium? Read the same articles on GitHub:
+https://github.com/rabbicse/mehmet-linux/wiki
+⠀
+The full source code is in the linux-by-hand folder:
+https://github.com/rabbicse/mehmet-linux/tree/main/distros/linux-by-hand
+⠀
+You need a little C and a terminal. Everything runs in a virtual machine, so your PC is safe.
+⠀
+Which part would you try first? Tell me in the comments. 👇
+⠀
+#Linux #OperatingSystems #CProgramming #OpenSource #SoftwareEngineering

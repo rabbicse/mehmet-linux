@@ -80,14 +80,14 @@ A series named "Linux by Hand", about Tiny Linux. Each part has its own folder i
 - [x] Publish it: [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3)
 - [x] Put the link to the article in the [README](README.md)
 
-**Parts 2 to 6** are written and tested in QEMU; 2 to 5 are published. For each one: read it aloud once, change what does not sound like you, copy it to Medium, and add the pictures by hand.
+**Parts 2 to 6** are written and tested in QEMU; all are published. For each one: read it aloud once, change what does not sound like you, copy it to Medium, and add the pictures by hand.
 
 - [x] [Part 2](articles/tiny-linux/part-2/article.md): a prompt that listens, with `ls`, `cat` and `poweroff`, [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a)
 - [x] [Part 3](articles/tiny-linux/part-3/article.md): apps in Go, Rust and Python, and their sizes next to C, [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35)
 - [x] [Part 4](articles/tiny-linux/part-4/article.md): GRUB, one ISO file, and a live USB stick, [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719)
 - [ ] Before you publish Part 4: try the USB stick on a real PC. Until now it is only tested in QEMU. It starts only with the BIOS ("Legacy" or "CSM"), not with UEFI
 - [x] [Part 5](articles/tiny-linux/part-5/article.md): the installer, a modern partition table and swap, [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd)
-- [ ] [Part 6](articles/tiny-linux/part-6/article.md): a splash screen
+- [x] [Part 6](articles/tiny-linux/part-6/article.md): a splash screen, [on Medium](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200)
 - [ ] After each new part, add links between the parts on Medium. Each `article.md` now ends with a list "The whole series": copy it into the published stories
 - [ ] Add the addresses of LinkedIn, the newsletter and YouTube at the end of each article
 
