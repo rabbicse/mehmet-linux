@@ -1,6 +1,10 @@
 I built a small Linux system by hand, from the first 512 bytes to a system that installs itself on a disk.
 Now the whole series "Linux by Hand" is published. All six parts, for beginners.
 ⠀
+Code, demo and all six articles on GitHub:
+https://github.com/rabbicse/mehmet-linux/tree/main/distros/linux-by-hand
+⠀
+⠀
 1️⃣ Become process number 1
 https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3
 ⠀
@@ -19,11 +23,8 @@ https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-
 6️⃣ Add a splash screen
 https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200
 ⠀
-No access to Medium? Read the same articles on GitHub:
+No access to Medium? Read the same articles here:
 https://github.com/rabbicse/mehmet-linux/wiki
-⠀
-The full source code is in the linux-by-hand folder:
-https://github.com/rabbicse/mehmet-linux/tree/main/distros/linux-by-hand
 ⠀
 You need a little C and a terminal. Everything runs in a virtual machine, so your PC is safe.
 ⠀

@@ -1,5 +1,7 @@
 # Linux by Hand
 
+![Linux by Hand: installed, started from its own disk, running commands, and switched off](demo.gif)
+
 
 <p align="center"><img src="../../articles/tiny-linux/part-6/images/02-splash.gif" alt="The start screen of Linux by Hand" width="640"></p>
 This is the finished system of the six articles "Linux by Hand". The articles are in [articles/tiny-linux](../../articles/tiny-linux). The files here are the files you have after Part 6.

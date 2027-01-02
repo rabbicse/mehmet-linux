@@ -75,6 +75,8 @@ There are two main ways: write it yourself, or read finished code. Both systems 
 
 **New here?** The quickest start is the [Mehmet OS step-by-step guide](distros/mehmet-os/README.md): build a finished small system, install it, then add your own program. It takes about 45 minutes.
 
+![Linux by Hand: installed, started from its own disk, running commands, and switched off](distros/linux-by-hand/demo.gif)
+
 **Do you prefer articles?** Read the series "Linux by Hand" on Medium: [Part 1, Become Process Number 1](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-1-become-process-number-1-51fb10449de3), [Part 2, A Prompt That Listens](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-2-a-prompt-that-listens-4c376f844b3a), [Part 3, Apps in Go, Rust and Python](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-3-apps-in-go-rust-and-python-027ca1cf3e35), [Part 4, Boot It from a USB Stick](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-4-boot-it-from-a-usb-stick-9ee5c93b2719), [Part 5, Install It on a Disk](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-5-install-it-on-a-disk-3f287aa491bd), [Part 6, Add a Splash Screen](https://medium.com/@rabbi.cse.sust.bd/linux-by-hand-part-6-add-a-splash-screen-dfe1b6f77200). No Medium access? The same articles are in the [wiki](https://github.com/rabbicse/mehmet-linux/wiki), and the finished code is in [distros/linux-by-hand](distros/linux-by-hand).
 
 The finished system of the series is in [distros/linux-by-hand](distros/linux-by-hand/README.md).
