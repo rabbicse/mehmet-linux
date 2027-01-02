@@ -492,8 +492,6 @@ Your 👏 claps, comments, and shares help keep this knowledge flowing to the co
 
 💻 [GitHub](https://github.com/rabbicse)
 
-📰 Newsletter — Stay updated with fresh content & insights
-
 🎥 [YouTube](https://www.youtube.com/@TechWithMehediHasan) — Tutorials & architecture deep dives
 
 💬 **Have feedback, questions, or topic suggestions?** Drop a comment — I'd love to hear from you.
