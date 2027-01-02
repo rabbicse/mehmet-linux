@@ -6,7 +6,9 @@ Mehmet OS is a very small Linux system, built by hand. It has the real Linux ker
 
 It has partitions and users like Ubuntu, and a start screen that shows what the system is doing:
 
-![The start screen of Mehmet OS](docs/images/splash-boot.png)
+![The start screen of Mehmet OS](docs/images/splash.gif)
+
+Want to build a smaller system one file at a time? See [Linux by Hand](../linux-by-hand/README.md), the code of six articles.
 
 ## A quick look
 

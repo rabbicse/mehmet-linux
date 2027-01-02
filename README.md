@@ -1,6 +1,8 @@
 # Mehmet Linux
 
-<p align="center"><img src="articles/tiny-linux/part-6/images/02-splash.gif" alt="The start screen: a turning ring, a progress bar and real messages" width="640"></p>
+<p align="center"><a href="distros/mehmet-os/README.md"><img src="distros/mehmet-os/docs/images/splash.gif" alt="The start screen of Mehmet OS" width="760"></a></p>
+
+<p align="center"><b><a href="distros/mehmet-os/README.md">Mehmet OS</a></b>: the finished system, with its own start screen. &nbsp;·&nbsp; <b><a href="distros/linux-by-hand/README.md">Linux by Hand</a></b>: the small system that you build in six articles.</p>
 
 **Learn how a computer boots, from the first CPU instruction to a running 64-bit Linux system, by building every piece yourself.**
 
@@ -19,7 +21,7 @@ Everything runs in the **QEMU** emulator, so your own computer's disks and bootl
 </tr>
 <tr>
 <td width="50%" align="center" valign="top"><img src="distros/mehmet-linux/docs/images/menu.png" alt="Mehmet Linux: the graphical menu"><br><sub>Mehmet Linux: the graphical menu</sub></td>
-<td width="50%" align="center" valign="top"><img src="distros/mehmet-os/docs/images/splash-boot.png" alt="Mehmet OS: the start screen"><br><sub>Mehmet OS: the start screen</sub></td>
+<td width="50%" align="center" valign="top"><img src="articles/tiny-linux/part-6/images/02-splash.gif" alt="Linux by Hand: the start screen"><br><sub>Linux by Hand: the start screen</sub></td>
 </tr>
 </table>
 

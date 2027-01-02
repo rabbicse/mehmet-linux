@@ -4,6 +4,10 @@
 <p align="center"><img src="../../articles/tiny-linux/part-6/images/02-splash.gif" alt="The start screen of Linux by Hand" width="640"></p>
 This is the finished system of the six articles "Linux by Hand". The articles are in [articles/tiny-linux](../../articles/tiny-linux). The files here are the files you have after Part 6.
 
+Want to see a bigger system made in the same way? [Mehmet OS](../mehmet-os/README.md) has users, a live system and this start screen:
+
+<p align="center"><a href="../mehmet-os/README.md"><img src="../mehmet-os/docs/images/splash.gif" alt="The start screen of Mehmet OS" width="480"></a></p>
+
 ## What it looks like
 
 <table>
